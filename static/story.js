@@ -613,6 +613,11 @@ if (!RM){
 document.addEventListener('click', e => { const a = e.target.closest('[data-jump]'); if (!a) return; e.preventDefault(); $(a.getAttribute('href')).scrollIntoView({ behavior: RM ? 'auto' : 'smooth', block: 'start' }); });
 
 function setHash(h){ try { history.replaceState(null, '', h || (location.pathname + location.search)); } catch (e) {} }
+/* 打开一家店的报告时「新加一页」历史记录（不是改写当前这页）：这样浏览器的返回键、手机的返回手势会回到我们的首页，而不是离开网站。
+   直接从分享链接（/#k=店）进来的：先在底下垫一页首页，返回同样回首页。2026-11-30 修：以前全用 replaceState，报告页按返回直接回到 Google。 */
+function pushHash(h){ try { if (location.hash !== h) history.pushState({ geo: 1 }, '', h); } catch (e) { setHash(h); } }
+function homeUnder(){ try { if (/[#&]k=/.test(location.hash) && !(history.state && history.state.geo)){ const h = location.hash; history.replaceState({ geo: 0 }, '', location.pathname + location.search); history.pushState({ geo: 1 }, '', h); } } catch (e) {} }
+function backHome(){ if (history.state && history.state.geo === 1) history.back(); else goHome(); }  /* 上一页就是我们的首页：退回去（不堆历史）；否则直接回首页 */
 function go(v){
   view = v; $('#v-home').hidden = v !== 'home'; $('#v-report').hidden = v === 'home'; document.body.classList.toggle('is-report', v === 'report');
   const sec = $(v === 'home' ? '#v-home' : '#v-report'); sec.classList.remove('view'); void sec.offsetWidth; sec.classList.add('view');
@@ -628,7 +633,7 @@ async function openKey(key, loading){
   if (!d || d.error || d.status !== 'done' || !d.store) throw { error: T.notFound };
   d.key = d.key || key; d.asked_on = d.asked_on || String(d.updated_at || '').slice(0, 10);
   if (/[?&]demo=bad\b/.test(location.search)){ const rs = (((d.platforms || {}).rows) || []).filter(r => !r.base); const a = rs.filter(r => r.phone_ok === true)[0], b = rs.filter(r => r.addr_ok === true && r !== a)[0]; if (a) a.phone_ok = false; if (b) b.addr_ok = false; d._demoBad = true; }
-  stopChat(); clearInterval(timer); KEY = key; go('report'); setHash('#k=' + encodeURIComponent(key)); showReport(d, loading && !STATIC);
+  stopChat(); clearInterval(timer); KEY = key; go('report'); pushHash('#k=' + encodeURIComponent(key)); showReport(d, loading && !STATIC);
 }
 function hintReset(){ const h = $('#hint'); h.className = 'hint'; h.innerHTML = '<span>免费</span><span>约 1 分钟</span><span>只替你问，不改你的任何资料</span>'; }
 function hintErr(msg){ const h = $('#hint'); h.className = 'hint err'; h.textContent = msg; }
@@ -645,13 +650,14 @@ $('#ask').addEventListener('submit', async e => {
 input.addEventListener('input', () => { if ($('#hint').classList.contains('err')) hintReset(); });
 document.addEventListener('click', e => { const b = e.target.closest('[data-try]'); if (b) openKey(b.dataset.try, true).catch(() => hintErr(T.netFail)); });
 document.addEventListener('click', e => {
-  const a = e.target.closest('#toDemo,#other,#toHow,#toGeo,#ctaBtn,#rCta,#rAgain'); if (!a) return;
+  const a = e.target.closest('#toDemo,#other,#toHow,#toGeo,#ctaBtn,#rCta,#rAgain,#toHome'); if (!a) return;
   e.preventDefault();
   if (a.id === 'toGeo' || a.id === 'toHow'){ if (view !== 'home') goHome(); setTimeout(() => $(a.id === 'toGeo' ? '#geo' : '#how').scrollIntoView({ behavior: RM ? 'auto' : 'smooth', block: 'start' }), 60); return; }
   if (a.id === 'ctaBtn'){ window.scrollTo({ top: 0, behavior: RM ? 'auto' : 'smooth' }); setTimeout(() => input.focus({ preventScroll: true }), RM ? 0 : 500); return; }
   if (a.id === 'toDemo') return openKey(EX_KEY, true).catch(() => toast(T.netFail));
   if (a.id === 'rCta') return toast(T.ctaToast);
-  if (a.id === 'other' || a.id === 'rAgain'){ goHome(); setTimeout(() => { input.value = ''; input.focus(); }, 80); }
+  if (a.id === 'toHome'){ if (view === 'home') window.scrollTo({ top: 0, behavior: RM ? 'auto' : 'smooth' }); else backHome(); return; }
+  if (a.id === 'other' || a.id === 'rAgain'){ backHome(); setTimeout(() => { input.value = ''; input.focus(); }, 120); }
 });
 addEventListener('scroll', () => { if (view === 'home') lightAll(); }, { passive: true });
 addEventListener('resize', () => {
@@ -666,6 +672,6 @@ function route(){
   if (key){ if (key !== KEY) openKey(key, true).catch(() => { goHome(); hintErr(T.notFound); }); }
   else if (view !== 'home') goHome();
 }
-addEventListener('hashchange', route);
+addEventListener('hashchange', route); addEventListener('popstate', route); homeUnder();
 (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(route);
 })();

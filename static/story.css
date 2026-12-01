@@ -990,3 +990,6 @@ body.is-report .rail{display:block;margin-inline:auto;padding:5px;border-radius:
   .mq{flex-wrap:wrap;width:auto;justify-content:center}
   .mq .dup{display:none}
 }
+
+/* 左上角「GEO Check」是回首页的链接（2026-11-30）：外观不变 */
+a.brand{color:inherit;text-decoration:none;cursor:pointer}
