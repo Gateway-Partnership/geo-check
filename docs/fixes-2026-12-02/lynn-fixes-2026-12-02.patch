@@ -1,0 +1,178 @@
+From 7bac4bb8a87575beccd1c33faf517ac15dfe836d Mon Sep 17 00:00:00 2001
+From: Jaye Mao <jaye.mao@fynosolutions.com>
+Date: Mon, 30 Nov 2026 23:53:32 -0500
+Subject: [PATCH 1/2] =?UTF-8?q?=E6=8A=A5=E5=91=8A=E9=A1=B5=E8=BF=94?=
+ =?UTF-8?q?=E5=9B=9E=E9=94=AE=E5=9B=9E=E5=88=B0=E9=A6=96=E9=A1=B5=EF=BC=8C?=
+ =?UTF-8?q?=E8=80=8C=E4=B8=8D=E6=98=AF=E7=A6=BB=E5=BC=80=E7=BD=91=E7=AB=99?=
+ =?UTF-8?q?=EF=BC=9B=E5=B7=A6=E4=B8=8A=E8=A7=92=20GEO=20Check=20=E5=8F=AF?=
+ =?UTF-8?q?=E7=82=B9=E5=9B=9E=E9=A6=96=E9=A1=B5?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+以前打开报告用 history.replaceState，没有新增历史记录，浏览器返回直接回到进站前的页面（比如 Google）。
+改成：打开报告时 pushState；直接打开分享链接时在底下垫一页首页；监听 popstate；「换一家店」和左上角在上一页是首页时用 history.back()。
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ index.html       | 10 +++++-----
+ static/story.css |  3 +++
+ static/story.js  | 14 ++++++++++----
+ 3 files changed, 18 insertions(+), 9 deletions(-)
+
+diff --git a/index.html b/index.html
+index 8c4a11f..b8a501c 100644
+--- a/index.html
++++ b/index.html
+@@ -9,12 +9,12 @@
+ <link rel="preconnect" href="https://fonts.googleapis.com">
+ <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+ <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Noto+Sans+SC:wght@400;500;600&display=swap">
+-<link rel="stylesheet" href="/static/story.css?v=13">
++<link rel="stylesheet" href="/static/story.css?v=14">
+ </head>
+ <body>
+ <header class="top" id="top">
+   <div class="wrap top__in">
+-    <div class="brand"><i aria-hidden="true"></i>GEO Check</div>
++    <a class="brand" href="/" id="toHome" aria-label="回到首页"><i aria-hidden="true"></i>GEO Check</a>
+     <nav class="top__nav glass" aria-label="首页导航">
+       <a href="#geo" class="hide-s" id="toGeo">什么是 GEO</a>
+       <a href="#how" class="hide-s" id="toHow">报告里有什么</a>
+@@ -383,8 +383,8 @@
+ </div>
+ 
+ <noscript><p style="padding:24px;text-align:center">这一页要打开 JavaScript 才能用。</p></noscript>
+-<script src="/static/copy.js?v=13" defer></script>
+-<script src="/static/sample-hours.js?v=13" defer></script>
+-<script src="/static/story.js?v=13" defer></script>
++<script src="/static/copy.js?v=14" defer></script>
++<script src="/static/sample-hours.js?v=14" defer></script>
++<script src="/static/story.js?v=14" defer></script>
+ </body>
+ </html>
+diff --git a/static/story.css b/static/story.css
+index 0cbd4e7..01b6379 100644
+--- a/static/story.css
++++ b/static/story.css
+@@ -990,3 +990,6 @@ body.is-report .rail{display:block;margin-inline:auto;padding:5px;border-radius:
+   .mq{flex-wrap:wrap;width:auto;justify-content:center}
+   .mq .dup{display:none}
+ }
++
++/* 左上角「GEO Check」是回首页的链接（2026-11-30）：外观不变 */
++a.brand{color:inherit;text-decoration:none;cursor:pointer}
+diff --git a/static/story.js b/static/story.js
+index 94e45a4..fa7215c 100644
+--- a/static/story.js
++++ b/static/story.js
+@@ -613,6 +613,11 @@ if (!RM){
+ document.addEventListener('click', e => { const a = e.target.closest('[data-jump]'); if (!a) return; e.preventDefault(); $(a.getAttribute('href')).scrollIntoView({ behavior: RM ? 'auto' : 'smooth', block: 'start' }); });
+ 
+ function setHash(h){ try { history.replaceState(null, '', h || (location.pathname + location.search)); } catch (e) {} }
++/* 打开一家店的报告时「新加一页」历史记录（不是改写当前这页）：这样浏览器的返回键、手机的返回手势会回到我们的首页，而不是离开网站。
++   直接从分享链接（/#k=店）进来的：先在底下垫一页首页，返回同样回首页。2026-11-30 修：以前全用 replaceState，报告页按返回直接回到 Google。 */
++function pushHash(h){ try { if (location.hash !== h) history.pushState({ geo: 1 }, '', h); } catch (e) { setHash(h); } }
++function homeUnder(){ try { if (/[#&]k=/.test(location.hash) && !(history.state && history.state.geo)){ const h = location.hash; history.replaceState({ geo: 0 }, '', location.pathname + location.search); history.pushState({ geo: 1 }, '', h); } } catch (e) {} }
++function backHome(){ if (history.state && history.state.geo === 1) history.back(); else goHome(); }  /* 上一页就是我们的首页：退回去（不堆历史）；否则直接回首页 */
+ function go(v){
+   view = v; $('#v-home').hidden = v !== 'home'; $('#v-report').hidden = v === 'home'; document.body.classList.toggle('is-report', v === 'report');
+   const sec = $(v === 'home' ? '#v-home' : '#v-report'); sec.classList.remove('view'); void sec.offsetWidth; sec.classList.add('view');
+@@ -628,7 +633,7 @@ async function openKey(key, loading){
+   if (!d || d.error || d.status !== 'done' || !d.store) throw { error: T.notFound };
+   d.key = d.key || key; d.asked_on = d.asked_on || String(d.updated_at || '').slice(0, 10);
+   if (/[?&]demo=bad\b/.test(location.search)){ const rs = (((d.platforms || {}).rows) || []).filter(r => !r.base); const a = rs.filter(r => r.phone_ok === true)[0], b = rs.filter(r => r.addr_ok === true && r !== a)[0]; if (a) a.phone_ok = false; if (b) b.addr_ok = false; d._demoBad = true; }
+-  stopChat(); clearInterval(timer); KEY = key; go('report'); setHash('#k=' + encodeURIComponent(key)); showReport(d, loading && !STATIC);
++  stopChat(); clearInterval(timer); KEY = key; go('report'); pushHash('#k=' + encodeURIComponent(key)); showReport(d, loading && !STATIC);
+ }
+ function hintReset(){ const h = $('#hint'); h.className = 'hint'; h.innerHTML = '<span>免费</span><span>约 1 分钟</span><span>只替你问，不改你的任何资料</span>'; }
+ function hintErr(msg){ const h = $('#hint'); h.className = 'hint err'; h.textContent = msg; }
+@@ -645,13 +650,14 @@ $('#ask').addEventListener('submit', async e => {
+ input.addEventListener('input', () => { if ($('#hint').classList.contains('err')) hintReset(); });
+ document.addEventListener('click', e => { const b = e.target.closest('[data-try]'); if (b) openKey(b.dataset.try, true).catch(() => hintErr(T.netFail)); });
+ document.addEventListener('click', e => {
+-  const a = e.target.closest('#toDemo,#other,#toHow,#toGeo,#ctaBtn,#rCta,#rAgain'); if (!a) return;
++  const a = e.target.closest('#toDemo,#other,#toHow,#toGeo,#ctaBtn,#rCta,#rAgain,#toHome'); if (!a) return;
+   e.preventDefault();
+   if (a.id === 'toGeo' || a.id === 'toHow'){ if (view !== 'home') goHome(); setTimeout(() => $(a.id === 'toGeo' ? '#geo' : '#how').scrollIntoView({ behavior: RM ? 'auto' : 'smooth', block: 'start' }), 60); return; }
+   if (a.id === 'ctaBtn'){ window.scrollTo({ top: 0, behavior: RM ? 'auto' : 'smooth' }); setTimeout(() => input.focus({ preventScroll: true }), RM ? 0 : 500); return; }
+   if (a.id === 'toDemo') return openKey(EX_KEY, true).catch(() => toast(T.netFail));
+   if (a.id === 'rCta') return toast(T.ctaToast);
+-  if (a.id === 'other' || a.id === 'rAgain'){ goHome(); setTimeout(() => { input.value = ''; input.focus(); }, 80); }
++  if (a.id === 'toHome'){ if (view === 'home') window.scrollTo({ top: 0, behavior: RM ? 'auto' : 'smooth' }); else backHome(); return; }
++  if (a.id === 'other' || a.id === 'rAgain'){ backHome(); setTimeout(() => { input.value = ''; input.focus(); }, 120); }
+ });
+ addEventListener('scroll', () => { if (view === 'home') lightAll(); }, { passive: true });
+ addEventListener('resize', () => {
+@@ -666,6 +672,6 @@ function route(){
+   if (key){ if (key !== KEY) openKey(key, true).catch(() => { goHome(); hintErr(T.notFound); }); }
+   else if (view !== 'home') goHome();
+ }
+-addEventListener('hashchange', route);
++addEventListener('hashchange', route); addEventListener('popstate', route); homeUnder();
+ (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(route);
+ })();
+-- 
+2.54.0 (Apple Git-157)
+
+
+From 098a89c7d0ea85fe57028637c858ac9ed1b05caa Mon Sep 17 00:00:00 2001
+From: Jaye Mao <jaye.mao@fynosolutions.com>
+Date: Wed, 2 Dec 2026 02:35:35 -0500
+Subject: [PATCH 2/2] =?UTF-8?q?=E6=8A=A5=E5=91=8A=E9=A1=B5=EF=BC=9A?=
+ =?UTF-8?q?=E5=B9=B3=E5=8F=B0=E9=A1=B5=E9=9D=A2=E7=9C=9F=E8=AF=BB=E8=BF=87?=
+ =?UTF-8?q?=E5=B0=B1=E4=B8=8D=E6=98=BE=E7=A4=BA=E7=A4=BA=E4=BE=8B=E8=90=A5?=
+ =?UTF-8?q?=E4=B8=9A=E6=97=B6=E9=97=B4=EF=BC=9B=E8=AF=84=E5=88=86=E6=AF=94?=
+ =?UTF-8?q?=E5=90=8C=E8=A1=8C=E4=BD=8E=E6=97=B6=E4=B8=8D=E5=86=99=E3=80=8C?=
+ =?UTF-8?q?=E4=BD=A0=E9=83=BD=E4=B8=8D=E8=BE=93=E3=80=8D?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+---
+ static/copy.js  | 2 ++
+ static/story.js | 7 +++++--
+ 2 files changed, 7 insertions(+), 2 deletions(-)
+
+diff --git a/static/copy.js b/static/copy.js
+index f145dbc..4fbca20 100644
+--- a/static/copy.js
++++ b/static/copy.js
+@@ -102,6 +102,8 @@ window.COPY = {
+   /* 06 口碑 */
+   hRepFew: '分数你不输，<em class="r">评价他们更多</em>。',
+   hRepOk: '评分和评价数，你<em class="a">都不输</em>。',
++  hRepLow: '评价数你不输，<em class="r">评分比他们低</em>。',
++  hRepBoth: '评分和评价数，<em class="r">他们都比你高</em>。',
+   lRep: '下面几家，是 AI 最常推荐的对手。AI 更敢推荐评价多的店。',
+   repStars: 'Google 评分', repCount: 'Google 评价数',
+   repTop: '最高', repTimes: '评价最多的对手，是你的 <em>{x} 倍</em>。', repLead: '你的评价数不比他们少。',
+diff --git a/static/story.js b/static/story.js
+index fa7215c..1d4654a 100644
+--- a/static/story.js
++++ b/static/story.js
+@@ -172,7 +172,8 @@ function build(d){
+   const nap = (((d.platforms || {}).rows) || []).filter(r => !r.error && !r.base && (r.phone_ok != null || r.addr_ok != null || r.hours_ok != null)).map(r => ({ key: r.key, name: r.name, phone_ok: r.phone_ok, addr_ok: r.addr_ok, hours_ok: r.hours_ok }));
+   /* 营业时间：Google 上的（store.hours）对比各平台上的。平台那一行有真实的 hours 就用真实的；
+      没有就用 static/sample-hours.js 里的示例（页面上会标「示例数据」）。网址加 ?hours=ok 可以看全对的样子。 */
+-  const SH = (window.SAMPLE_HOURS || {})[d.key] || {}, toMap = a => { const o = {}; (a || []).forEach(x => { o[x.day] = hNorm(x.hours); }); return o; };
++  /* 后台已经真的读过各平台的店铺页（platforms.deep_done）：只用真实的营业时间，不再拿示例数据补（2026-12-02）。 */
++  const SH = ((d.platforms || {}).deep_done ? {} : (window.SAMPLE_HOURS || {})[d.key]) || {}, toMap = a => { const o = {}; (a || []).forEach(x => { o[x.day] = hNorm(x.hours); }); return o; };
+   let hRef = toMap(st.hours), hSample = false; if (!Object.keys(hRef).length && SH.google){ hRef = {}; Object.keys(SH.google).forEach(k => { hRef[k] = hNorm(SH.google[k]); }); hSample = true; }
+   const hRows = !Object.keys(hRef).length ? [] : (((d.platforms || {}).rows) || []).filter(r => !r.error && !r.base && r.found).map(r => {
+     let days = null; if (r.hours && r.hours.length) days = toMap(r.hours); else if (SH.platforms && SH.platforms[r.key]){ hSample = true; days = Object.assign({}, hRef); if (!/[?&]hours=ok\b/.test(location.search)) Object.keys(SH.platforms[r.key]).forEach(k => { days[k] = hNorm(SH.platforms[r.key][k]); }); }
+@@ -408,7 +409,9 @@ $('#pfseg').addEventListener('click', e => { const b = e.target.closest('button'
+ function renderRep(){
+   const me = { name: T.you, rating: M.store.rating, reviews: M.store.review_count || 0, me: 1 }, rv = M.repRivals, sec = $('#r-rep'); sec.hidden = !rv.length || !me.rating; if (sec.hidden) return;
+   const byR = [me].concat(rv).sort((a, b) => b.rating - a.rating || (b.me || 0) - (a.me || 0)), topR = byR[0].rating, big = rv.slice().sort((a, b) => b.reviews - a.reviews)[0], maxN = Math.max(me.reviews, big.reviews), med = rv.map(r => r.reviews).sort((a, b) => a - b)[Math.floor(rv.length / 2)], x = big.reviews / (me.reviews || 1);
+-  tySet($('#hRep'), me.reviews < med ? T.hRepFew : T.hRepOk); $('#lRep').textContent = T.lRep;
++  /* 评分比对手的中间水平低 0.1 分以上时，不能写「你都不输」（2026-12-02 Casa Mono：4.3 分，对手一般 4.5） */
++  const medR = rv.map(r => r.rating).filter(Boolean).sort((a, b) => a - b)[Math.floor(rv.filter(r => r.rating).length / 2)], lowR = medR != null && me.rating <= medR - 0.1, fewN = me.reviews < med;
++  tySet($('#hRep'), lowR && fewN ? T.hRepBoth : lowR ? T.hRepLow : fewN ? T.hRepFew : T.hRepOk); $('#lRep').textContent = T.lRep;
+   $('#rep').innerHTML = '<div class="rep__l"><h3>' + T.repStars + '</h3><ul class="rep__stars">' + byR.map(r => '<li class="' + (r.me ? 'me' : '') + '"><span' + (r.me && r.rating >= topR ? ' data-tag="' + T.repTop + '"' : '') + '>' + esc(r.name) + '</span><span class="stars" style="--v:' + (r.rating / 5 * 100).toFixed(1) + '%"><i>★★★★★</i><i>★★★★★</i></span><b>' + r.rating.toFixed(1) + '</b></li>').join('') + '</ul></div>' +
+     '<div class="rep__r"><h3>' + T.repCount + '</h3><div class="rep__cols" data-skb data-io>' + [me].concat(rv).sort((a, b) => a.reviews - b.reviews).map((r, i) => '<div class="col' + (r.me ? ' me' : '') + '" style="--h:' + Math.max(10, Math.round(r.reviews / maxN * 230)) + 'px;--i:' + i + '"><b data-to="' + r.reviews + '">0</b><i></i><span>' + esc(r.name) + '</span></div>').join('') + '</div><p class="rep__say rise d2">' + (x >= 1.5 ? t(T.repTimes, { x: x >= 10 ? Math.round(x) : String(Math.round(x * 10) / 10) }) : T.repLead) + '</p>' + (M.repSim ? '<p class="note">' + T.repSim + '</p>' : '') + '</div>';
+ }
+-- 
+2.54.0 (Apple Git-157)
+
