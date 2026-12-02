@@ -172,7 +172,8 @@ function build(d){
   const nap = (((d.platforms || {}).rows) || []).filter(r => !r.error && !r.base && (r.phone_ok != null || r.addr_ok != null || r.hours_ok != null)).map(r => ({ key: r.key, name: r.name, phone_ok: r.phone_ok, addr_ok: r.addr_ok, hours_ok: r.hours_ok }));
   /* 营业时间：Google 上的（store.hours）对比各平台上的。平台那一行有真实的 hours 就用真实的；
      没有就用 static/sample-hours.js 里的示例（页面上会标「示例数据」）。网址加 ?hours=ok 可以看全对的样子。 */
-  const SH = (window.SAMPLE_HOURS || {})[d.key] || {}, toMap = a => { const o = {}; (a || []).forEach(x => { o[x.day] = hNorm(x.hours); }); return o; };
+  /* 后台已经真的读过各平台的店铺页（platforms.deep_done）：只用真实的营业时间，不再拿示例数据补（2026-12-02）。 */
+  const SH = ((d.platforms || {}).deep_done ? {} : (window.SAMPLE_HOURS || {})[d.key]) || {}, toMap = a => { const o = {}; (a || []).forEach(x => { o[x.day] = hNorm(x.hours); }); return o; };
   let hRef = toMap(st.hours), hSample = false; if (!Object.keys(hRef).length && SH.google){ hRef = {}; Object.keys(SH.google).forEach(k => { hRef[k] = hNorm(SH.google[k]); }); hSample = true; }
   const hRows = !Object.keys(hRef).length ? [] : (((d.platforms || {}).rows) || []).filter(r => !r.error && !r.base && r.found).map(r => {
     let days = null; if (r.hours && r.hours.length) days = toMap(r.hours); else if (SH.platforms && SH.platforms[r.key]){ hSample = true; days = Object.assign({}, hRef); if (!/[?&]hours=ok\b/.test(location.search)) Object.keys(SH.platforms[r.key]).forEach(k => { days[k] = hNorm(SH.platforms[r.key][k]); }); }
@@ -408,7 +409,9 @@ $('#pfseg').addEventListener('click', e => { const b = e.target.closest('button'
 function renderRep(){
   const me = { name: T.you, rating: M.store.rating, reviews: M.store.review_count || 0, me: 1 }, rv = M.repRivals, sec = $('#r-rep'); sec.hidden = !rv.length || !me.rating; if (sec.hidden) return;
   const byR = [me].concat(rv).sort((a, b) => b.rating - a.rating || (b.me || 0) - (a.me || 0)), topR = byR[0].rating, big = rv.slice().sort((a, b) => b.reviews - a.reviews)[0], maxN = Math.max(me.reviews, big.reviews), med = rv.map(r => r.reviews).sort((a, b) => a - b)[Math.floor(rv.length / 2)], x = big.reviews / (me.reviews || 1);
-  tySet($('#hRep'), me.reviews < med ? T.hRepFew : T.hRepOk); $('#lRep').textContent = T.lRep;
+  /* 评分比对手的中间水平低 0.1 分以上时，不能写「你都不输」（2026-12-02 Casa Mono：4.3 分，对手一般 4.5） */
+  const medR = rv.map(r => r.rating).filter(Boolean).sort((a, b) => a - b)[Math.floor(rv.filter(r => r.rating).length / 2)], lowR = medR != null && me.rating <= medR - 0.1, fewN = me.reviews < med;
+  tySet($('#hRep'), lowR && fewN ? T.hRepBoth : lowR ? T.hRepLow : fewN ? T.hRepFew : T.hRepOk); $('#lRep').textContent = T.lRep;
   $('#rep').innerHTML = '<div class="rep__l"><h3>' + T.repStars + '</h3><ul class="rep__stars">' + byR.map(r => '<li class="' + (r.me ? 'me' : '') + '"><span' + (r.me && r.rating >= topR ? ' data-tag="' + T.repTop + '"' : '') + '>' + esc(r.name) + '</span><span class="stars" style="--v:' + (r.rating / 5 * 100).toFixed(1) + '%"><i>★★★★★</i><i>★★★★★</i></span><b>' + r.rating.toFixed(1) + '</b></li>').join('') + '</ul></div>' +
     '<div class="rep__r"><h3>' + T.repCount + '</h3><div class="rep__cols" data-skb data-io>' + [me].concat(rv).sort((a, b) => a.reviews - b.reviews).map((r, i) => '<div class="col' + (r.me ? ' me' : '') + '" style="--h:' + Math.max(10, Math.round(r.reviews / maxN * 230)) + 'px;--i:' + i + '"><b data-to="' + r.reviews + '">0</b><i></i><span>' + esc(r.name) + '</span></div>').join('') + '</div><p class="rep__say rise d2">' + (x >= 1.5 ? t(T.repTimes, { x: x >= 10 ? Math.round(x) : String(Math.round(x * 10) / 10) }) : T.repLead) + '</p>' + (M.repSim ? '<p class="note">' + T.repSim + '</p>' : '') + '</div>';
 }

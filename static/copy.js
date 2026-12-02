@@ -102,6 +102,8 @@ window.COPY = {
   /* 06 口碑 */
   hRepFew: '分数你不输，<em class="r">评价他们更多</em>。',
   hRepOk: '评分和评价数，你<em class="a">都不输</em>。',
+  hRepLow: '评价数你不输，<em class="r">评分比他们低</em>。',
+  hRepBoth: '评分和评价数，<em class="r">他们都比你高</em>。',
   lRep: '下面几家，是 AI 最常推荐的对手。AI 更敢推荐评价多的店。',
   repStars: 'Google 评分', repCount: 'Google 评价数',
   repTop: '最高', repTimes: '评价最多的对手，是你的 <em>{x} 倍</em>。', repLead: '你的评价数不比他们少。',
