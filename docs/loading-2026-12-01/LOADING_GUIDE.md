@@ -257,4 +257,4 @@ grader 的 34 秒是**写死的节奏**，每一步固定几秒。我们**不能
 
 报告页按浏览器的「返回」，以前会直接离开网站，回到 Google。原因是打开报告时用的是 `history.replaceState`，没有新加一页历史记录。
 
-我改成了 `pushState`，左上角的「GEO Check」也能点回首页。线上已经是改好的。补丁是 `lynn-fix-back-button.patch`，在你的 `redesign` 分支上运行 `git am lynn-fix-back-button.patch` 就能并进去，我在你最新的版本上试过，能干净地并进去。
+我改成了 `pushState`，左上角的「GEO Check」也能点回首页。线上已经是改好的。补丁已经并进 12-02 那份里，见 [docs/fixes-2026-12-02/FRONTEND_FIXES.md](../fixes-2026-12-02/FRONTEND_FIXES.md) 第一节。
