@@ -81,6 +81,8 @@ window.COPY = {
   hPfMiss: '<em class="r">{x} 个平台</em>，对手有，你没有。',
   hPfOk: '该开的平台，你<em class="a">基本都开了</em>。',
   lPf: '查了 {n} 个平台：有你 {y} 个，对手有你没有 {x} 个，都没有 {z} 个。先补红色的。',
+  lPfSolo: '查了 {n} 个平台：有你 {y} 个，没有你 {x} 个。',   /* 还不知道对手是谁时用这句 */
+  pfXSolo: '没有你',
   lPfRival: '这里的对手，是 AI 推荐最多的那家店（{rival}）。',
   pfX: '对手有你没有', pfY: '有你', pfZ: '都没有',
   chipX: '对手有，你没有', chipY: '有你', chipZ: '你和对手都没有',

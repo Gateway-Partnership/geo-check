@@ -381,9 +381,9 @@ function chips(f, anim){
 }
 function renderPf(){
   const N = M.pfN, first = N.x ? 'x' : 'y', con = M.dim.consistency;
-  tySet($('#hPf'), N.x && M.rivalName ? t(T.hPfMiss, { x: N.x }) : T.hPfOk); $('#lPf').textContent = t(T.lPf, { n: M.pf.length, y: N.y, x: N.x, z: N.z }) + (M.rivalName ? t(T.lPfRival, { rival: M.rivalName }) : '');
+  tySet($('#hPf'), N.x && M.rivalName ? t(T.hPfMiss, { x: N.x }) : T.hPfOk); $('#lPf').textContent = M.rivalName ? t(T.lPf, { n: M.pf.length, y: N.y, x: N.x, z: N.z }) + t(T.lPfRival, { rival: M.rivalName }) : t(T.lPfSolo, { n: M.pf.length, y: N.y, x: N.x });
   $('#ratio').innerHTML = ['y', 'x', 'z'].filter(k => N[k]).map(k => '<i class="' + k + '" style="flex:' + N[k] + '"></i>').join(''); $('#ratio').setAttribute('data-skb', '');
-  $('#pfseg').innerHTML = '<span class="thumb"></span>' + [['x', T.pfX], ['y', T.pfY], ['z', T.pfZ]].filter(k => N[k[0]]).map(k => '<button type="button" data-f="' + k[0] + '" aria-pressed="' + (k[0] === first) + '">' + k[1] + ' ' + N[k[0]] + '</button>').join('');
+  $('#pfseg').innerHTML = '<span class="thumb"></span>' + [['x', M.rivalName ? T.pfX : T.pfXSolo], ['y', T.pfY], ['z', T.pfZ]].filter(k => N[k[0]]).map(k => '<button type="button" data-f="' + k[0] + '" aria-pressed="' + (k[0] === first) + '">' + k[1] + ' ' + N[k[0]] + '</button>').join('');
   chips(first, false);
   /* 资料核对。每个平台有 phone_ok / addr_ok（以后还可以有 hours_ok）：true = 和 Google 一样，false = 不一样，没有 = 没法核对 */
   const FIELDS = [['phone_ok', T.napPhone, phoneFmt(M.store.phone)], ['addr_ok', T.napAddr, M.store.address], ['hours_ok', T.napHours, '']].filter(f => M.nap.some(r => r[f[0]] != null));
