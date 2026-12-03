@@ -652,8 +652,10 @@ function goHome(){ loadTok++; openTok++; KEY = ''; prog.hidden = true; document.
 /* 读一家店的结果。后台还在跑（status 不是 done）就每 1.5 秒再读一次 */
 let openTok = 0;
 async function openKey(key, loading){
-  const tok = ++openTok; let d = await api('/api/result?key=' + encodeURIComponent(key));
-  while (d && !d.error && d.status && !/^(done|error|not_found|choose)$/.test(d.status)){ await sleep(1500); if (tok !== openTok) return; d = await api('/api/result?key=' + encodeURIComponent(key)); }
+  /* 等的这一分钟里要读几十次，网络偶尔断一下不能前功尽弃：一次读不到就隔 1.5 秒再读，连着 5 次都读不到才算失败（2026-12-03） */
+  const read = async () => { for (let i = 0; ; i++){ try { return await api('/api/result?key=' + encodeURIComponent(key)); } catch (e) { if (i >= 4) throw e; await sleep(1500); } } };
+  const tok = ++openTok; let d = await read();
+  while (d && !d.error && d.status && !/^(done|error|not_found|choose)$/.test(d.status)){ await sleep(1500); if (tok !== openTok) return; d = await read(); }
   if (tok !== openTok) return;
   if (!d || d.error || d.status !== 'done' || !d.store) throw { error: T.notFound };
   d.key = d.key || key; d.asked_on = d.asked_on || String(d.updated_at || '').slice(0, 10);
