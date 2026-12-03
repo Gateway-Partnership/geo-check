@@ -45,6 +45,12 @@ window.COPY = {
   rankBehind: '同样这 {asked} 次回答，<em>排第一的对手被说到 {count} 次</em>，你 {rec} 次。',
   rankAhead: '同样这 {asked} 次回答，AI 说到你最多。',
   you: '你的店',
+  /* 第一版只有先回来的几次回答，后面还在接着问：顶部小字、问满后的提示、这一屏底部的说明（2026-12-03） */
+  fillRun: '已问 {n} / {total} 次，还在问',
+  fillDone: '{total} 次都问完了，数字已更新',
+  aiPart: '这是先回来的 {asked} 次回答，还在接着问。问满 {total} 次后，这里的数字会自动更新。',
+  aiVary: 'AI 每次回答都不一样。同样的问题再问一轮，推荐你的次数大约在 {lo}–{hi} 次之间，差几次是正常的。',
+  aiVaryPlain: 'AI 每次回答都不一样。隔天再查，次数差几次是正常的。',
 
   /* 03 AI 看哪里。三种情况：你的官网一次没被读（Zero）、被读得比对手少（Less）、比对手多（Lead） */
   hSrcZero: '对手的官网，AI 读了 {rival} 次；<br><em class="r">你的官网，0 次</em>。',

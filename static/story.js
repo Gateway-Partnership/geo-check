@@ -166,9 +166,9 @@ function build(d){
     repRivals = rivals.slice(0, 3).map(r => { let h = 0; for (const c of r.name) h = (h * 31 + c.charCodeAt(0)) >>> 0; return { name: r.name, count: r.count, rating: Math.round((4.3 + (h % 5) / 10) * 10) / 10, reviews: Math.round((st.review_count || 500) * (1.6 + (h % 23) / 10) / 10) * 10 }; });
   }
 
-  /* 平台：y = 有你，x = 对手有你没有，z = 都没有 */
+  /* 平台：y = 有你，x = 对手有你没有，z = 都没有。unsure = 这次没查到（第一版交出时还没搜完的平台也是这样），不算进来，免得写成「没有你」 */
   const rp = d.rival_platforms || {}, rf = rp.found || {}, hasRival = !!rp.name;
-  const pf = (((d.platforms || {}).rows) || []).filter(r => !r.error && (r.kind === 'page' || r.kind === 'mention')).map(r => ({ key: r.key, name: String(r.name).replace(' 地图', ' 地图'), sub: r.sub, domain: r.domain, cat: r.found ? 'y' : (!hasRival || rf[r.key]) ? 'x' : 'z' }));
+  const pf = (((d.platforms || {}).rows) || []).filter(r => !r.error && !r.unsure && (r.kind === 'page' || r.kind === 'mention')).map(r => ({ key: r.key, name: String(r.name).replace(' 地图', ' 地图'), sub: r.sub, domain: r.domain, cat: r.found ? 'y' : (!hasRival || rf[r.key]) ? 'x' : 'z' }));
   const nap = (((d.platforms || {}).rows) || []).filter(r => !r.error && !r.base && (r.phone_ok != null || r.addr_ok != null || r.hours_ok != null)).map(r => ({ key: r.key, name: r.name, phone_ok: r.phone_ok, addr_ok: r.addr_ok, hours_ok: r.hours_ok }));
   /* 营业时间：Google 上的（store.hours）对比各平台上的。平台那一行有真实的 hours 就用真实的；
      没有就用 static/sample-hours.js 里的示例（页面上会标「示例数据」）。网址加 ?hours=ok 可以看全对的样子。 */
@@ -196,6 +196,7 @@ function build(d){
     key: d.key, date: d.asked_on, store: st, total, nap, demoBad: !!d._demoBad, hours: { ref: hRef, rows: hRows, sample: hSample }, dim, dims, good, bad, qs, eng, asked, rec, rivals, repRivals, repSim, pf, pfN, rivalName: rp.name || '', actions,
     photos: [por.photo].concat(por.photos || []).filter(Boolean).slice(0, 4), dishes: (por.dishes || []).slice(0, 3), quote: (por.quotes || [])[0],
     groups: groups.filter(g => g.kind !== 'own').sort((a, b) => b.count - a.count), own, srcTotal: groups.reduce((a, g) => a + (g.count || 0), 0), sites: (d.sites || []).slice(0, 8), grid: d.grid || null,
+    fill: d.fill || null, range: (d.overall || {}).rate_range || null,
     verdict: total >= 76 ? T.verdictHigh : (st.rating >= 4.5 ? T.verdictLoved : T.verdictUnknown)
   };
 }
@@ -278,6 +279,9 @@ function renderQA(){
   const rows = M.rivals.slice(0, 4).map(r => [r.name, r.count, 0]).concat([[T.you, M.rec, 1]]).sort((a, b) => b[1] - a[1]), max = Math.max.apply(null, rows.map(r => r[1]).concat([1])), lead = rows[0];
   $('#rank').innerHTML = '<h3>' + (lead[2] ? t(T.rankAhead, { asked: M.asked }) : t(T.rankBehind, { asked: M.asked, count: lead[1], rec: M.rec })) + '</h3><div class="rank__rows">' + rows.map((r, i) => '<div class="' + (r[2] ? 'me' : '') + '"><span>' + esc(r[0]) + '</span><i style="--w:' + Math.max(2, Math.round(r[1] / max * 100)) + '%;--i:' + i + '"></i><b data-to="' + r[1] + '">0</b></div>').join('') + '</div>';
   $('#rank').classList.remove('in');
+  /* 底部说明：还在问 → 说明这是先回来的几次；问完了 → 说明 AI 每次回答不一样（有范围就写范围：rate_range 是比例，乘上提问次数） */
+  const F = M.fill, R = M.range;
+  $('#aiNote').textContent = F && F.running ? t(T.aiPart, { asked: M.asked, total: F.target }) : R && M.asked >= 50 ? t(T.aiVary, { lo: Math.round(R[0] * M.asked), hi: Math.round(R[1] * M.asked) }) : T.aiVaryPlain;
 }
 async function qShow(anim){
   const tok = ++qTok, q = M.qs[qSel.q], run = q.runs[qSel.e][qSel.r], e = ENG[qSel.e], qc = $('#qc'); if (!run) return;
@@ -572,6 +576,24 @@ function showReport(d, loading){
   requestAnimationFrame(rSpy);
 }
 
+/* 第一版（约 1 分钟）交出来以后，后面还在接着问（d.fill.running）：每 8 秒读一次，顶部小字写「已问 n / 总数」；
+   问满了，用完整的数据把各屏重画一遍（停在原来的位置），弹一句提示。换了店或回了首页就停。 */
+async function follow(key, d){
+  const tok = openTok;
+  while (d && d.fill && d.fill.running){
+    if (!rpEl.classList.contains('ld-run')) kSet(T.kReport, t(T.fillRun, { n: d.fill.asked || 0, total: d.fill.target }));
+    await sleep(8000); if (tok !== openTok || KEY !== key) return;
+    const n = await api('/api/result?key=' + encodeURIComponent(key)).catch(() => null);
+    if (tok !== openTok || KEY !== key) return;
+    if (n && n.status === 'done' && n.store) d = n;
+  }
+  if (!d || !d.store || rpEl.classList.contains('ld-run')){ if (d && d.store) setTimeout(() => { if (tok === openTok && KEY === key) follow(key, d); }, 2000); return; }
+  d.key = d.key || key; d.asked_on = d.asked_on || String(d.updated_at || '').slice(0, 10);
+  const y = scrollY, seen = $$('.scn.in', rpEl);
+  renderAll(d); cvFit(); seen.forEach(s => { s.classList.remove('in'); sceneIn(s); }); window.scrollTo(0, y);
+  kSet(T.kReport, dateZh(M.date)); toast(t(T.fillDone, { total: M.asked }));
+}
+
 /* ---------- 照片：点一下放大，左右键翻 ---------- */
 let lbI = 0, lbFrom = null;
 const lbList = () => phs.filter(b => !b.hidden);
@@ -637,6 +659,7 @@ async function openKey(key, loading){
   d.key = d.key || key; d.asked_on = d.asked_on || String(d.updated_at || '').slice(0, 10);
   if (/[?&]demo=bad\b/.test(location.search)){ const rs = (((d.platforms || {}).rows) || []).filter(r => !r.base); const a = rs.filter(r => r.phone_ok === true)[0], b = rs.filter(r => r.addr_ok === true && r !== a)[0]; if (a) a.phone_ok = false; if (b) b.addr_ok = false; d._demoBad = true; }
   stopChat(); clearInterval(timer); KEY = key; go('report'); pushHash('#k=' + encodeURIComponent(key)); showReport(d, loading && !STATIC);
+  if (d.fill && d.fill.running && !STATIC) follow(key, d);
 }
 function hintReset(){ const h = $('#hint'); h.className = 'hint'; h.innerHTML = '<span>免费</span><span>约 1 分钟</span><span>只替你问，不改你的任何资料</span>'; }
 function hintErr(msg){ const h = $('#hint'); h.className = 'hint err'; h.textContent = msg; }
