@@ -1087,7 +1087,8 @@ body.is-report{--wrap:1220px}
 .duel.in .duel__bar i:first-child{flex-basis:var(--a)}
 .duel__n{font-family:var(--display);font-size:clamp(19px,1.9vw,25px);line-height:1.35;font-weight:600;letter-spacing:-.015em}
 .duel__n em{font-style:normal;color:var(--miss)}
-/* 地图：深色的一屏，像雷达。底图反成深色，一道橙色的光绕着店转，一圈一圈的距离线 */
+/* 12-04：地图要白色。下面是 Lynn 12-02 加的深色雷达样式，先整段停用（Fyno 加的注释），地图回到上面的浅色底图。
+/* 地图：深色的一屏，像雷达。底图反成深色，一道橙色的光绕着店转，一圈一圈的距离线 * /
 @property --ang{syntax:"<angle>";inherits:false;initial-value:0deg}
 #r-map .rp-map{background:#2A1509;box-shadow:0 50px 90px -40px rgba(0,0,0,.7),0 0 0 1px rgba(255,170,100,.16)}
 #r-map .rp-map .tl{filter:grayscale(1) invert(1) sepia(.55) saturate(1.4) brightness(.72) contrast(1.08)}
@@ -1100,6 +1101,7 @@ body.is-report{--wrap:1220px}
 #r-map .rp-home{background:#fff;color:#3D2210}
 #r-map .rp-credit{background:rgba(42,21,9,.7);color:rgba(255,243,230,.7)}
 #r-map .rp-store{box-shadow:inset 0 0 0 1px rgba(255,243,230,.14)}
+*/
 @media (prefers-reduced-motion:reduce){ #r-map .rp-map::before{animation:none} .duel.in .duel__s>img{animation:none} }
 /* r10-end */
 /* r11-start ============================================================
