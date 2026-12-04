@@ -8,7 +8,13 @@ window.COPY = {
   phaseGot: '已收到 {n} 个 AI 回答',
   phaseScore: '正在算总分',
   ready: '报告好了，可以往下看了',
-  notFound: '没找到这家店。演示版只带了 Bao Noodle House 和 Easy Joy。',
+  notFound: '没找到这家店。换成「店名 + 地址」再查一次，比如 Xie Bao 650 9th Ave。',
+  /* 后端要老板先选一家（多家分店），或者先确认是不是这家（把握低）时，输入框下面出这几句（2026-12-04） */
+  pickMany: '找到 {n} 家店，查哪一家？',
+  pickGo: '查这家',
+  pickOne: '是这家店吗？',
+  pickNo: '不是这家',
+  pickNoHint: '换成「店名 + 地址」再查一次，比如 Xie Bao 650 9th Ave。',
   netFail: '网络不太顺，再试一次。',
   band: { low: '要抓紧', mid: '一般', high: '不错' },
 

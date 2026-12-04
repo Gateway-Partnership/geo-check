@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Noto+Sans+SC:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="/static/story.css?v=17">
+<link rel="stylesheet" href="/static/story.css?v=19">
 </head>
 <body>
 <header class="top" id="top">
@@ -42,6 +42,8 @@
           <button class="btn" type="submit">查我的店<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 7l5 5-5 5"/></svg></button>
         </form>
         <p class="hint" id="hint" aria-live="polite"><span>免费</span><span>约 1 分钟</span><span>只替你问，不改你的任何资料</span></p>
+        <!-- 多家分店时选一家；把握低时确认是不是这家（story.js showPick） -->
+        <div class="pick" id="pick" hidden aria-live="polite"><p class="pick__t" id="pickT"></p><div class="pick__l" id="pickL"></div><button type="button" class="pick__no" id="pickNo"></button></div>
         <!-- 演示版带了两家测好的店，点一下直接看它的报告 -->
         <p class="tries"><span>试试这两家</span><button type="button" data-try="baonoodlehouse.com">Bao Noodle House</button><button type="button" data-try="easyjoybuffet.com">Easy Joy</button></p>
       </div>
@@ -384,8 +386,8 @@
 </div>
 
 <noscript><p style="padding:24px;text-align:center">这一页要打开 JavaScript 才能用。</p></noscript>
-<script src="/static/copy.js?v=17" defer></script>
-<script src="/static/sample-hours.js?v=17" defer></script>
-<script src="/static/story.js?v=17" defer></script>
+<script src="/static/copy.js?v=19" defer></script>
+<script src="/static/sample-hours.js?v=19" defer></script>
+<script src="/static/story.js?v=19" defer></script>
 </body>
 </html>

@@ -657,6 +657,7 @@ async function openKey(key, loading){
   const tok = ++openTok; let d = await read();
   while (d && !d.error && d.status && !/^(done|error|not_found|choose)$/.test(d.status)){ await sleep(1500); if (tok !== openTok) return; d = await read(); }
   if (tok !== openTok) return;
+  if (d && !d.error && d.status === 'choose' && (d.candidates || []).some(c => c.place_id)) throw { choose: d };   /* 多家分店，或者把握低：让老板自己点（showPick） */
   if (!d || d.error || d.status !== 'done' || !d.store) throw { error: T.notFound };
   d.key = d.key || key; d.asked_on = d.asked_on || String(d.updated_at || '').slice(0, 10);
   if (/[?&]demo=bad\b/.test(location.search)){ const rs = (((d.platforms || {}).rows) || []).filter(r => !r.base); const a = rs.filter(r => r.phone_ok === true)[0], b = rs.filter(r => r.addr_ok === true && r !== a)[0]; if (a) a.phone_ok = false; if (b) b.addr_ok = false; d._demoBad = true; }
@@ -665,18 +666,36 @@ async function openKey(key, loading){
 }
 function hintReset(){ const h = $('#hint'); h.className = 'hint'; h.innerHTML = '<span>免费</span><span>约 1 分钟</span><span>只替你问，不改你的任何资料</span>'; }
 function hintErr(msg){ const h = $('#hint'); h.className = 'hint err'; h.textContent = msg; }
+/* 后端要老板先选一家（多家分店）或先确认是不是这家（把握低）：列在输入框下面，点一家就带着「第几家」再提交（2026-12-04）。没在地图上找到的候选不列。 */
+function showPick(d){
+  const cs = (d.candidates || []).filter(c => c.place_id), box = $('#pick');
+  $('#pickT').textContent = cs.length > 1 ? T.pickMany.replace('{n}', cs.length) : T.pickOne;
+  $('#pickL').innerHTML = cs.map(c => '<button type="button" data-pick="' + esc(c.i) + '"><b>' + esc(c.name) + '</b><span>' + esc(c.address) + '</span><i>' + esc(T.pickGo) + '</i></button>').join('');
+  $('#pickNo').textContent = T.pickNo; $('#pickNo').hidden = cs.length > 1;
+  box.dataset.url = d.input_url || d.key || ''; hintReset(); $('#hint').hidden = true; box.hidden = false;
+}
+function hidePick(){ $('#pick').hidden = true; $('#hint').hidden = false; }
+function fail(err){ if (err && err.choose){ if (view !== 'home') goHome(); showPick(err.choose); } else { hidePick(); hintErr((err && err.error) || T.netFail); } }
 const askBtn = $('#ask .btn'), askHtml = askBtn.innerHTML;
 function busy(on){ askBtn.disabled = on; askBtn.innerHTML = on ? '正在查…' : askHtml; }
 $('#ask').addEventListener('submit', async e => {
   e.preventDefault(); const form = $('#ask'), v = input.value.trim();
   if (!v){ form.classList.remove('shake'); void form.offsetWidth; form.classList.add('shake'); hintErr('先输入店名或官网，比如 baonoodlehouse.com'); input.focus(); return; }
-  busy(true);
+  busy(true); hidePick();
   try { const j = await api('/api/check', { url: v }); if (!j || j.error || !j.key) throw j || {}; await openKey(j.key, true); }
-  catch (err) { hintErr((err && err.error) || T.netFail); }
+  catch (err) { fail(err); }
   busy(false);
 });
-input.addEventListener('input', () => { if ($('#hint').classList.contains('err')) hintReset(); });
-document.addEventListener('click', e => { const b = e.target.closest('[data-try]'); if (b) openKey(b.dataset.try, true).catch(() => hintErr(T.netFail)); });
+input.addEventListener('input', () => { hidePick(); if ($('#hint').classList.contains('err')) hintReset(); });
+document.addEventListener('click', e => { const b = e.target.closest('[data-try]'); if (b){ hidePick(); openKey(b.dataset.try, true).catch(fail); } });
+document.addEventListener('click', async e => {
+  const b = e.target.closest('#pick [data-pick]'); if (!b) return;
+  const url = $('#pick').dataset.url, pick = +b.dataset.pick; hidePick(); busy(true);
+  try { const j = await api('/api/check', { url, pick }); if (!j || j.error || !j.key) throw j || {}; await openKey(j.key, true); }
+  catch (err) { fail(err); }
+  busy(false);
+});
+$('#pickNo').addEventListener('click', () => { hidePick(); const h = $('#hint'); h.className = 'hint'; h.textContent = T.pickNoHint; input.focus(); });
 document.addEventListener('click', e => {
   const a = e.target.closest('#toDemo,#other,#toHow,#toGeo,#ctaBtn,#rCta,#rAgain,#toHome'); if (!a) return;
   e.preventDefault();
@@ -697,7 +716,7 @@ addEventListener('resize', () => {
 /* 按网址决定先看哪一页：/#k=<店> 直接开报告，否则是首页 */
 function route(){
   const m = /[#&]k=([^&]+)/.exec(location.hash), key = m ? decodeURIComponent(m[1]) : '';
-  if (key){ if (key !== KEY) openKey(key, true).catch(() => { goHome(); hintErr(T.notFound); }); }
+  if (key){ if (key !== KEY) openKey(key, true).catch(err => { goHome(); fail(err && err.choose ? err : { error: T.notFound }); }); }
   else if (view !== 'home') goHome();
 }
 addEventListener('hashchange', route); addEventListener('popstate', route); homeUnder();
