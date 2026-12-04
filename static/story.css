@@ -1293,3 +1293,31 @@ a.brand{color:inherit;text-decoration:none;cursor:pointer}
 
 /* 左上角「GEO Check」是回首页的链接（2026-11-30）：外观不变 */
 a.brand{color:inherit;text-decoration:none;cursor:pointer}
+
+/* ---------- 手机宽度（≤640px）的补丁：2026-12-04 Fyno 加 ----------
+   这一版报告页只在电脑上调过（redesign-notes 第十二节）。线上老板多半用手机打开，先把挤成一条、叠在一起、出界的几处摆正：
+   封面两栏 → 一栏；顶上的目录条在手机上收起（只留店名和「换一家店」）；一对一大数字缩小、上下排；问答两栏 → 一栏。
+   Lynn 正式做手机版时，这一段可以整段删掉换成她的。 */
+@media (max-width:640px){
+  body.is-report .rail,.top .rail{display:none}
+  .top__in{gap:8px}
+  .brand{min-width:0;overflow:hidden}
+  .brand__for b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+  .cv>.wrap{grid-template-columns:minmax(0,1fr);gap:28px}
+  .duel__row{grid-template-columns:minmax(0,1fr);gap:14px}
+  .duel__vs{display:none}
+  .duel__s,.duel__s.them{justify-content:flex-start;text-align:left;gap:14px}
+  .duel__s.them{flex-direction:row-reverse}
+  .duel__s.them span,.duel__s.them p{justify-content:flex-start}
+  .duel__s>img,.duel__s>i{width:64px;height:64px;font-size:28px}
+  .duel__s span{font-size:16px;white-space:normal}
+  .duel__s b{font-size:64px}
+  .duel__s small{font-size:16px}
+  .qa{grid-template-columns:minmax(0,1fr);gap:24px}
+  .sc,.rp-mapw,.rp-cg,.rp-sum,.rp-plan,.ct{grid-template-columns:minmax(0,1fr);gap:28px}
+  .vit{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .sv__acc{flex-direction:column;height:auto}
+  .sv__acc>*{flex:none!important;width:auto!important}
+  .pfx{flex-wrap:wrap;height:auto}
+  .pfx button{min-width:0;flex:1 1 100%;height:52px}
+}
