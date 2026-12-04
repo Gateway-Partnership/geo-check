@@ -682,7 +682,7 @@ $('#ask').addEventListener('submit', async e => {
   e.preventDefault(); const form = $('#ask'), v = input.value.trim();
   if (!v){ form.classList.remove('shake'); void form.offsetWidth; form.classList.add('shake'); hintErr('先输入店名或官网，比如 baonoodlehouse.com'); input.focus(); return; }
   busy(true); hidePick();
-  try { const j = await api('/api/check', { url: v }); if (!j || j.error || !j.key) throw j || {}; await openKey(j.key, true); }
+  try { const j = await api('/api/check', { url: v }); if (!j || j.error || !j.key) throw j || {}; if (j.choose) throw { choose: j.choose };   /* 连锁店：这个网址名下有不止一家，先选（2026-12-04） */ await openKey(j.key, true); }
   catch (err) { fail(err); }
   busy(false);
 });
