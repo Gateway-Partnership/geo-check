@@ -349,7 +349,7 @@ function renderQA(){
   $('#rank').classList.remove('in');
   /* 底部说明：还在问 → 这是先回来的几次；问完了 → AI 每次回答不一样（有范围写范围：rate_range 是比例，乘上提问次数）。2026-12-03 Fyno 加 */
   const F = M.fill, R = M.range;
-  $('#aiNote').textContent = F && F.running ? t(T.aiPart, { asked: M.asked, total: F.target }) : R && M.asked >= 50 ? t(T.aiVary, { lo: Math.round(R[0] * M.asked), hi: Math.round(R[1] * M.asked) }) : t(T.aiVaryPlain);
+  $('#aiNote').innerHTML = F && F.running ? t(T.aiPart, { asked: M.asked, total: F.target }) : R && M.asked >= 50 ? t(T.aiVary, { lo: Math.round(R[0] * M.asked), hi: Math.round(R[1] * M.asked) }) : t(T.aiVaryPlain);
 }
 async function qShow(anim){
   const tok = ++qTok, q = M.qs[qSel.q], run = q.runs[qSel.e][qSel.r], e = ENG[qSel.e], qc = $('#qc'); if (!run) return;
