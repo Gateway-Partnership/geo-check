@@ -980,6 +980,293 @@ body.is-report .rail{display:block;margin-inline:auto;padding:5px;border-radius:
 .rp-foot{padding-block:28px;font-size:13px;color:var(--muted);display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 
 /* ---------- 窄屏 ---------- */
+/* r9-start ==============================================================
+   第九轮（11-26 会议）：抬头写上店名、大标题排成一行、AI 图标放大、地图上写地址、留白收紧
+   ===================================================================== */
+/* 报告页的版心比首页宽一点，两边少留白 */
+body.is-report{--wrap:1220px}
+/* 抬头：GEO Check for 店名（小图是店的照片，后台给了 icon 就用 icon） */
+.brand__for{display:inline-flex;align-items:center;gap:7px;animation:kIn .5s var(--ease) both}
+.brand__for[hidden]{display:none}
+.brand__for em{font-style:normal;font-weight:400;color:var(--muted)}
+.brand__for img{width:26px;height:26px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 2px #fff,0 2px 6px rgba(58,30,13,.25)}
+.brand__for b{font-weight:600;color:var(--accent-text);max-width:200px;overflow:hidden;text-overflow:ellipsis}
+/* 大标题：不限宽度，尽量排成一行。放不下时由 story.js 的 hFit() 把字缩小一点 */
+.scn__h{position:relative;max-width:none;gap:14px}
+.scn h2{font-size:clamp(34px,4.2vw,58px)}
+.scn h2.one{white-space:nowrap}
+.scn__lead{max-width:40em}
+/* 「AI 怎么说」里 ChatGPT、Google AI 的图标放大两号：上面的统计、每一行的点阵、右边的回答，三处都改 */
+.qa__eng{font-size:16px;gap:40px}
+.qa__eng{flex-wrap:wrap;row-gap:10px}
+.qa__eng span{align-items:center;gap:10px;white-space:nowrap}
+.qa__eng .pi{width:30px;height:30px;border-radius:8px;box-shadow:0 4px 10px -4px rgba(74,43,20,.35)}
+.qa__list .g .pi{width:22px;height:22px;border-radius:6px;margin-right:5px}
+.qc__who{font-size:15.5px}
+.qc__who span:first-child{gap:10px}
+.qc__who .pi{width:28px;height:28px;border-radius:8px}
+.ans .you{white-space:nowrap}
+/* 地图：店的位置上写「店名在这里」和门牌地址 */
+.rp-home{transform:translate(-50%,30px);display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 15px 9px;border-radius:15px;font-size:14px;line-height:1.3;box-shadow:0 10px 24px -10px rgba(58,30,13,.6)}
+.rp-home.up{transform:translate(-50%,calc(-100% - 30px))}
+.rp-home b{font-weight:600}
+.rp-home small{display:flex;align-items:center;gap:4px;font-size:12.5px;font-weight:500;opacity:.85}
+.rp-home svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2}
+/* 地图旁边的店卡：照片、全名、地址，可以点去 Google 地图核对 */
+.rp-store{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;align-items:center;padding:14px;border-radius:20px;background:var(--surface);box-shadow:0 14px 34px -24px rgba(74,43,20,.5)}
+.rp-store:empty{display:none}
+.rp-store>img{grid-row:1/3;width:64px;height:64px;border-radius:14px;object-fit:cover}
+.rp-store div{display:flex;flex-direction:column;gap:4px;min-width:0}
+.rp-store b{font-size:16px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rp-store span{display:flex;align-items:center;gap:5px;font-size:13.5px;color:var(--ink-2)}
+.rp-store span svg{width:15px;height:15px;flex:none;fill:none;stroke:var(--accent);stroke-width:2}
+.rp-store a{grid-column:2;display:inline-flex;align-items:center;gap:6px;width:max-content;font-size:13px;font-weight:600;color:var(--accent-ink);text-decoration:none}
+.rp-store a .pi{width:15px;height:15px}
+.rp-store a svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;transition:transform .25s var(--ease)}
+.rp-store a:hover svg{transform:translateX(3px)}
+/* 留白：比最早那一版紧一点，但每一屏还是要透气 */
+.scn{padding-block:112px 164px}
+.scn>.wrap{gap:52px}
+.cv{min-height:min(100vh,920px);padding:112px 0 150px}
+.cv>.wrap{gap:76px}
+.sc{gap:72px}
+.qa{gap:44px}
+/* 排行：那句话在上面排成一行，柱子在下面 */
+.rank{grid-template-columns:minmax(0,1fr);padding-top:36px;gap:18px}
+.rank h3{font-family:inherit;font-size:15px;font-weight:600;letter-spacing:0;color:var(--muted)}
+.rank__rows div{grid-template-columns:190px minmax(0,1fr) 44px}
+.rp-mapw{gap:56px}
+.rp-mside{gap:20px}
+.rep{gap:68px}
+.rp-plan{gap:60px}
+.ct{gap:48px;grid-template-columns:minmax(0,1.5fr) minmax(0,.8fr)}
+.ct h2{font-size:clamp(30px,3.5vw,48px);white-space:nowrap}
+/* r9-end */
+/* r10-start ============================================================
+   第十轮：更抓眼。一对一的大数字、深色雷达地图、每屏标题后面的大号数字、封面的橙色按钮
+   ===================================================================== */
+/* 每一屏标题后面的大号数字（1–7），很淡，给右边一个落点。数字写在 index.html 的 data-n 上 */
+.scn__h[data-n]::after{content:attr(data-n);position:absolute;right:-6px;top:-.3em;z-index:-1;font-family:var(--display);font-size:clamp(240px,28vw,400px);font-weight:600;line-height:.8;letter-spacing:-.06em;color:color-mix(in srgb,var(--accent) 11%,transparent);pointer-events:none;user-select:none}
+.scn--deep .scn__h[data-n]::after{color:rgba(255,150,70,.1)}
+/* 封面的「往下看」：醒目的橙色按钮 */
+.cv .cv__down{height:54px;padding:0 28px;bottom:70px;font-size:16.5px;font-weight:600;color:#fff;background:var(--btn);-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:0 18px 36px -14px rgba(236,96,0,.8),inset 0 1px 0 rgba(255,255,255,.4)}
+.cv .cv__down svg{stroke:#fff;width:18px;height:18px}
+.cv .cv__down:hover{filter:brightness(1.06)}
+/* 一对一：这家店（橙色，带店的照片）对 这一项的第一名（咖啡色） */
+.duel{display:flex;flex-direction:column;gap:20px}
+.duel[hidden]{display:none}
+.duel__k{font-size:15px;font-weight:600;color:var(--muted)}
+.duel__row{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:32px;align-items:center}
+.duel__s{display:flex;align-items:center;gap:24px;min-width:0}
+.duel__s.them{justify-content:flex-end;text-align:right}
+.duel__s>img,.duel__s>i{flex:none;width:104px;height:104px;border-radius:50%;object-fit:cover;opacity:0;transform:scale(.6);transition:opacity .6s var(--ease),transform .8s cubic-bezier(.3,1.4,.5,1)}
+.duel.in .duel__s>img,.duel.in .duel__s>i{opacity:1;transform:none}
+.duel__s.them>i{transition-delay:.15s}
+.duel__s>img{box-shadow:0 0 0 5px #fff,0 18px 36px -14px rgba(236,96,0,.7)}
+.duel.in .duel__s>img{animation:duelGlow 2.6s ease-in-out 1s infinite}
+@keyframes duelGlow{0%,100%{box-shadow:0 0 0 5px #fff,0 0 0 5px rgba(255,119,15,0),0 18px 36px -14px rgba(236,96,0,.7)}50%{box-shadow:0 0 0 5px #fff,0 0 0 14px rgba(255,119,15,.2),0 22px 44px -10px rgba(236,96,0,.9)}}
+.duel__s>i{display:grid;place-items:center;font-style:normal;font-family:var(--display);font-size:44px;font-weight:600;color:#FFF3E6;background:linear-gradient(160deg,#9A7A62,#5A3B26)}
+.duel__s div{display:flex;flex-direction:column;gap:6px;min-width:0}
+.duel__s span{display:flex;align-items:center;gap:10px;font-size:19px;font-weight:600;white-space:nowrap}
+.duel__s.them span{justify-content:flex-end}
+.duel__s.me span{color:var(--accent-ink)}
+.duel__s p{display:flex;align-items:baseline;gap:8px}
+.duel__s.them p{justify-content:flex-end}
+.duel__s b{font-family:var(--display);font-size:clamp(84px,10.5vw,148px);line-height:.86;font-weight:600;letter-spacing:-.055em;font-variant-numeric:tabular-nums}
+.duel__s.me b{background:linear-gradient(180deg,#FF9A3D,#EC6000);-webkit-background-clip:text;background-clip:text;color:transparent}
+.duel__s.them b{color:#6B4A34}
+.duel__s small{font-size:22px;font-weight:600;color:var(--muted)}
+.duel__tag{font-style:normal;font-size:13px;font-weight:600;padding:3px 10px;border-radius:999px;white-space:nowrap}
+.duel.lose .duel__tag{background:var(--miss-soft);color:var(--miss)}
+.duel.win .duel__tag{background:var(--good-soft);color:var(--good)}
+.duel__vs{display:grid;place-items:center;width:58px;height:58px;border-radius:50%;font-style:normal;font-family:var(--display);font-size:17px;font-weight:600;letter-spacing:.02em;color:var(--muted);background:var(--surface);box-shadow:0 10px 24px -12px rgba(74,43,20,.5),inset 0 0 0 1px var(--line)}
+.duel__bar{display:flex;gap:5px;height:24px}
+.duel__bar i{height:100%;border-radius:12px}
+.duel__bar i:first-child{flex:0 0 50%;background:var(--btn);box-shadow:0 10px 22px -10px rgba(255,119,15,.85);transition:flex-basis 1.5s var(--ease) .3s}
+.duel__bar i:last-child{flex:1;background:linear-gradient(180deg,#B79A82,#9C7F68)}
+.duel.in .duel__bar i:first-child{flex-basis:var(--a)}
+.duel__n{font-family:var(--display);font-size:clamp(19px,1.9vw,25px);line-height:1.35;font-weight:600;letter-spacing:-.015em}
+.duel__n em{font-style:normal;color:var(--miss)}
+/* 地图：深色的一屏，像雷达。底图反成深色，一道橙色的光绕着店转，一圈一圈的距离线 */
+@property --ang{syntax:"<angle>";inherits:false;initial-value:0deg}
+#r-map .rp-map{background:#2A1509;box-shadow:0 50px 90px -40px rgba(0,0,0,.7),0 0 0 1px rgba(255,170,100,.16)}
+#r-map .rp-map .tl{filter:grayscale(1) invert(1) sepia(.55) saturate(1.4) brightness(.72) contrast(1.08)}
+#r-map .rp-map::after{background:radial-gradient(circle at var(--sx) var(--sy),transparent 30%,rgba(34,16,6,.62) 100%)}
+#r-map .rp-map::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;mix-blend-mode:screen;background:conic-gradient(from var(--ang) at var(--sx) var(--sy),rgba(255,140,50,0) 0deg,rgba(255,140,50,0) 290deg,rgba(255,140,50,.42) 360deg),repeating-radial-gradient(circle at var(--sx) var(--sy),transparent 0 84px,rgba(255,170,100,.2) 84px 85.5px);animation:sweep 5.5s linear infinite}
+@keyframes sweep{to{--ang:360deg}}
+#r-map .rp-pt{color:#846650}
+#r-map .rp-pt.t{color:#fff;box-shadow:0 0 0 4px rgba(255,119,15,.25),0 6px 20px rgba(255,119,15,.6)}
+#r-map .rp-pt.m{color:#A84A08}
+#r-map .rp-home{background:#fff;color:#3D2210}
+#r-map .rp-credit{background:rgba(42,21,9,.7);color:rgba(255,243,230,.7)}
+#r-map .rp-store{box-shadow:inset 0 0 0 1px rgba(255,243,230,.14)}
+@media (prefers-reduced-motion:reduce){ #r-map .rp-map::before{animation:none} .duel.in .duel__s>img{animation:none} }
+/* r10-end */
+/* r11-start ============================================================
+   第 3 屏「官网对比」。两个画出来的浏览器窗口（截图上贴着没做到的几项）+ 窗口下面的大数字和圆环
+   + 四个方向一排可以展开的牌
+   ===================================================================== */
+.sv{display:flex;flex-direction:column;gap:30px}
+.sv__top,.sv__sts{display:grid;grid-template-columns:minmax(0,1fr) 58px minmax(0,1fr);gap:26px;align-items:center}
+.sv.solo .sv__top,.sv.solo .sv__sts{grid-template-columns:minmax(0,640px)}
+.sv__f{min-width:0;margin:0}
+.sv .av{flex:none;width:36px;height:36px;border-radius:50%;object-fit:cover}
+.sv img.av{box-shadow:0 0 0 2.5px #fff,0 4px 12px -4px rgba(236,96,0,.7)}
+.sv i.av{display:grid;place-items:center;font-style:normal;font-family:var(--display);font-size:16px;font-weight:600;color:#FFF3E6;background:linear-gradient(160deg,#9A7A62,#5A3B26)}
+/* 浏览器窗口：进场时从下面立起来；这家店的窗口有一圈橙色的边 */
+.sv__win{display:block;border-radius:20px;overflow:hidden;background:#fff;color:inherit;text-decoration:none;box-shadow:0 36px 70px -34px rgba(74,43,20,.55),0 0 0 1px var(--line);transform:perspective(1300px) rotateX(9deg) translateY(26px) scale(.97);transform-origin:50% 100%;opacity:0;transition:transform 1s var(--ease),opacity .7s var(--ease),box-shadow .35s}
+.scn.in .sv__win{transform:none;opacity:1}
+.sv__f.them .sv__win{transition-delay:.14s}
+.sv__f.me .sv__win{box-shadow:0 36px 70px -30px rgba(236,96,0,.6),0 0 0 2.5px var(--accent)}
+a.sv__win:hover{transform:translateY(-6px)!important;transition-delay:0s}
+.sv__bar{display:flex;align-items:center;gap:7px;height:42px;padding:0 14px 0 16px;background:linear-gradient(180deg,#FBF4EC,#F4E8DC);border-bottom:1px solid var(--line)}
+.sv__bar i{width:11px;height:11px;border-radius:50%;background:#E6CFB9}
+.sv__f.me .sv__bar i:first-child{background:var(--accent)}
+.sv__bar b{flex:1;min-width:0;margin-left:10px;height:26px;line-height:26px;padding:0 14px;border-radius:999px;background:#fff;font-size:13px;font-weight:500;color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;box-shadow:inset 0 0 0 1px var(--line)}
+.sv__bar svg{flex:none;width:18px;height:18px;fill:none;stroke:var(--muted);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .3s var(--ease),stroke .2s}
+a.sv__win:hover .sv__bar svg{stroke:var(--accent);transform:translate(2px,-2px)}
+.sv__view{position:relative;display:block;aspect-ratio:16/10;overflow:hidden;background:var(--tile)}
+.sv__view.empty{display:grid;place-items:center;padding:24px;text-align:center;background:repeating-linear-gradient(135deg,var(--tile) 0 14px,color-mix(in srgb,var(--tile) 60%,#fff) 14px 28px)}
+.sv__view.empty em{font-style:normal;font-size:15px;color:var(--muted);max-width:18em}
+/* 截图从上到下接成一条，自己慢慢往下滚再滚回来；鼠标放上去停住 */
+.sv__film{position:absolute;left:0;right:0;top:0;display:block}
+.sv__film img{display:block;width:100%}
+.scn.in .sv__film{animation:svPan 20s ease-in-out 4s infinite alternate}
+.sv__win:hover .sv__film{animation-play-state:paused}
+@keyframes svPan{to{top:100%;transform:translateY(-100%)}}
+/* 进场时一道橙色的光从上往下扫一遍，像在检查 */
+.sv__scan{position:absolute;left:0;right:0;top:-34%;height:34%;background:linear-gradient(180deg,rgba(255,119,15,0),rgba(255,119,15,.3));border-bottom:2px solid rgba(255,119,15,.9);opacity:0;pointer-events:none}
+.scn.in .sv__scan{animation:svScan 1.7s var(--io) .7s 1 both}
+.sv__f.them .sv__scan{animation-delay:.95s}
+@keyframes svScan{0%{top:-34%;opacity:1}85%{opacity:1}100%{top:100%;opacity:0}}
+/* 光扫完以后，「没做到」的几项一张一张贴上来 */
+.sv__tags{position:absolute;inset:0;pointer-events:none}
+.sv__tag{position:absolute;display:inline-flex;align-items:center;gap:7px;max-width:82%;padding:7px 14px 7px 8px;border-radius:999px;background:#fff;color:var(--miss);font-size:13.5px;font-weight:600;line-height:1.3;white-space:nowrap;box-shadow:0 12px 26px -8px rgba(74,43,20,.6),inset 0 0 0 1.5px color-mix(in srgb,var(--miss) 40%,transparent);pointer-events:auto;opacity:0;transform:translateY(10px) scale(.6) rotate(var(--r,0deg));transition:opacity .35s var(--ease),transform .6s cubic-bezier(.3,1.5,.5,1);transition-delay:calc(var(--i) * 150ms + 2.3s)}
+.scn.in .sv__tag{opacity:1;transform:rotate(var(--r,0deg))}
+.sv__tag svg{flex:none;width:19px;height:19px;padding:4px;border-radius:50%;background:var(--miss);fill:none;stroke:#fff;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}
+.sv__tag:hover{transform:rotate(0deg) scale(1.06)!important;transition-delay:0s}
+.sv__tag.p0{right:14px;top:16px;--r:2deg} .sv__tag.p1{left:14px;top:37%;--r:-2deg} .sv__tag.p2{right:20px;top:60%;--r:1.5deg} .sv__tag.p3{left:20px;top:63%;--r:-1.5deg} .sv__tag.p4{right:14px;bottom:14px;--r:2deg} .sv__tag.p5{left:14px;bottom:14px}
+.sv__tag.more{color:var(--ink-2);box-shadow:0 12px 26px -8px rgba(74,43,20,.6);padding-left:14px}
+.sv__f.them .sv__tag{color:#6B4A34;box-shadow:0 12px 26px -8px rgba(74,43,20,.6),inset 0 0 0 1.5px rgba(107,74,52,.3);transition-delay:calc(var(--i) * 150ms + 2.6s)}
+.sv__f.them .sv__tag svg{background:#8E6E57}
+.sv__tag.ok{left:50%;top:50%;right:auto;padding:10px 18px 10px 10px;font-size:15px;color:var(--good);box-shadow:0 14px 30px -8px rgba(27,115,85,.55),inset 0 0 0 1.5px color-mix(in srgb,var(--good) 40%,transparent);transform:translate(-50%,-30%) scale(.6)}
+.scn.in .sv__tag.ok{transform:translate(-50%,-50%)}
+.sv__tag.ok svg{background:var(--good);stroke-width:3}
+.sv__f.them .sv__tag.ok{color:var(--good)} .sv__f.them .sv__tag.ok svg{background:var(--good)}
+/* 窗口下面：谁的官网、AI 读了几次（大数字）、体检总分（圆环） */
+.sv__sts{align-items:start;margin-top:-4px}
+.sv__st{grid-column:1;min-width:0}
+.sv__st.them{grid-column:3}
+.sv__who{display:flex;align-items:center;gap:12px;font-size:17px;font-weight:600}
+.sv__who b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sv__st.me .sv__who b{color:var(--accent-ink)}
+.sv__nums{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;margin-top:18px}
+.sv__nums small{display:block;margin-bottom:8px;font-size:14px;font-weight:500;color:var(--muted)}
+.sv__n span{display:flex;align-items:baseline;gap:8px}
+.sv__n b{font-family:var(--display);font-size:clamp(76px,8.6vw,116px);line-height:.84;font-weight:600;letter-spacing:-.055em;font-variant-numeric:tabular-nums}
+.sv__st.me .sv__n b{background:linear-gradient(180deg,#FF9A3D,#EC6000);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sv__st.me .sv__n.lose b{background:none;color:var(--miss)}
+.sv__st.them .sv__n b{color:#6B4A34}
+.sv__n em{font-style:normal;font-size:21px;font-weight:600;color:var(--muted)}
+.sv__sc{text-align:right}
+.sv__ring{position:relative;display:inline-grid;place-items:center;width:104px;height:104px}
+.sv__ring svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+.sv__ring circle{fill:none;stroke-width:10}
+.sv__ring circle:first-child{stroke:var(--tile)}
+.sv__ring circle:last-child{stroke:var(--accent);stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:100;transition:stroke-dashoffset 1.5s var(--ease) .35s}
+.sv__ring.them circle:last-child{stroke:#8E6E57}
+.sv__sts.in .sv__ring circle:last-child{stroke-dashoffset:calc(100 - var(--p))}
+.sv__ring>span{position:relative;display:flex;align-items:baseline;gap:2px}
+.sv__ring b{font-family:var(--display);font-size:32px;font-weight:600;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.sv__ring small{display:inline;margin:0;font-size:13px;font-weight:600;color:var(--muted)}
+.sv__ask{display:flex;flex-wrap:wrap;align-items:center;gap:7px 8px;margin-top:20px;font-size:13.5px}
+.sv__ask small{font-size:13.5px;color:var(--muted);margin-right:2px}
+.sv__ask span{padding:5px 12px;border-radius:999px;background:var(--tile);color:var(--ink-2);font-weight:500}
+.sv__ask em{font-style:normal;color:var(--muted)}
+/* 四个方向：一排牌，鼠标移到哪张哪张展开。绿 = 这家店领先，红 = 落后，浅色 = 打平 */
+.sv__cmp{display:flex;flex-direction:column;gap:14px;padding-top:30px;border-top:1px solid var(--line)}
+.sv__cmph{font-size:15px;font-weight:600;color:var(--muted)}
+.sv__acc{display:flex;gap:12px;height:356px;container-type:inline-size}
+.sv__p{position:relative;flex:1 1 0;min-width:0;display:flex;border-radius:26px;background:var(--tile);overflow:hidden;cursor:pointer;outline:0;transition:flex-grow .75s var(--ease),background-color .45s var(--ease),box-shadow .45s var(--ease)}
+.sv__p.win{background:var(--good-soft)} .sv__p.lose{background:var(--miss-soft)}
+.sv__p.on{flex-grow:3.3;background:var(--surface);box-shadow:0 30px 60px -34px rgba(74,43,20,.55),inset 0 0 0 1px var(--line);cursor:default}
+.sv__p:focus-visible{box-shadow:0 0 0 3px var(--accent)}
+.sv__ph{flex:none;width:calc((100cqw - 36px) / 6.3);min-width:150px;display:flex;flex-direction:column;gap:8px;padding:24px 20px 22px}
+.sv__ph h3{font-family:var(--display);font-size:21px;font-weight:600;letter-spacing:-.02em;line-height:1.2}
+.sv__ph p{font-size:13.5px;line-height:1.5;color:var(--muted)}
+.sv__v{align-self:flex-start;margin-top:6px;font-style:normal;font-size:13.5px;font-weight:600;padding:5px 12px;border-radius:999px;background:var(--surface);color:var(--ink-2);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;transition:background-color .45s var(--ease)}
+.sv__p.win .sv__v{color:var(--good)} .sv__p.lose .sv__v{color:var(--miss)}
+.sv__p.on .sv__v{background:var(--tile)} .sv__p.on.win .sv__v{background:var(--good-soft)} .sv__p.on.lose .sv__v{background:var(--miss-soft)}
+.sv__pn{margin-top:auto;display:flex;flex-direction:column;gap:10px}
+.sv__pn span{display:flex;align-items:center;gap:10px}
+.sv__pn .av{width:28px;height:28px;font-size:13px}
+.sv__pn b{font-family:var(--display);font-size:19px;font-weight:600;letter-spacing:-.01em;white-space:nowrap}
+/* 展开以后右边的清单：每一项两家各自做到没有。鼠标放在一项上，看后端看到了什么 */
+.sv__pl{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;padding:20px 22px 18px 4px;opacity:0;transform:translateX(16px);transition:opacity .25s var(--ease),transform .5s var(--ease);pointer-events:none}
+.sv__p.on .sv__pl{opacity:1;transform:none;transition-delay:.3s;pointer-events:auto}
+.sv__plh{display:flex;align-items:center;gap:8px;padding:0 10px 6px;font-size:13px;color:var(--muted);white-space:nowrap}
+.sv__plh .av{width:26px;height:26px;font-size:12px}
+.sv__plh span{margin-left:6px}
+.sv__pl ul{display:flex;flex-direction:column;margin:0;padding:0;min-width:340px}
+.sv__pl li{list-style:none;display:flex;align-items:center;gap:8px;padding:5px 10px;border-radius:10px;font-size:14.5px;line-height:1.35;white-space:nowrap;transition:background-color .2s}
+.sv__pl li:hover{background:var(--tile)}
+.sv__pl li span{min-width:0;overflow:hidden;text-overflow:ellipsis;margin-left:6px}
+.sv__pl li i{flex:none;display:grid;place-items:center;width:26px;height:22px;font-style:normal;font-size:13px;font-weight:600}
+.sv__pl li i svg{width:20px;height:20px;padding:4px;border-radius:50%;fill:none;stroke:#fff;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}
+.sv__pl li i.y svg{background:var(--good)} .sv__pl li i.n svg{background:var(--miss)}
+.sv__pl li i.u{color:var(--muted)}
+.sv__note{display:flex;flex-direction:column;gap:4px;margin-top:-28px}
+.sv__note[hidden]{display:none}
+@media (prefers-reduced-motion:reduce){ .scn.in .sv__film,.scn.in .sv__scan{animation:none} .sv__tag{transition-delay:0s!important} }
+/* r11-end */
+/* r13-start ============================================================
+   平台那一屏：一根能点的条（代替原来只能看的比例条 + 筛选按钮），下面按类型一类一行
+   ===================================================================== */
+.pfx{display:flex;gap:6px;height:64px}
+.pfx button{flex:1 1 0;min-width:max-content;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:0 22px;border-radius:16px;font-size:15.5px;font-weight:600;white-space:nowrap;cursor:pointer;opacity:0;transform:scaleX(.5);transform-origin:left;transition:opacity .5s var(--ease),transform .8s var(--ease),translate .3s var(--ease),background-color .35s var(--ease),color .35s var(--ease),box-shadow .35s var(--ease);transition-delay:calc(var(--i) * 110ms + 150ms),calc(var(--i) * 110ms + 150ms),0s,0s,0s,0s}
+.scn.in .pfx button{opacity:1;transform:none}
+.pfx button:first-child{border-radius:32px 16px 16px 32px;padding-left:28px}
+.pfx button:last-child{border-radius:16px 32px 32px 16px;padding-right:28px}
+.pfx button:only-child{border-radius:32px}
+.pfx button b{font-family:var(--display);font-size:28px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.pfx button:hover{translate:0 -4px}
+.pfx .y{background:var(--good-soft);color:var(--good)}
+.pfx .x{background:var(--miss-soft);color:var(--miss)}
+.pfx .z{background:transparent;color:var(--muted);box-shadow:inset 0 0 0 1.5px var(--line-2)}
+.pfx .y[aria-pressed="true"]{background:var(--good);color:#fff;box-shadow:0 18px 32px -16px rgba(27,115,85,.8)}
+.pfx .x[aria-pressed="true"]{background:var(--miss);color:#fff;box-shadow:0 18px 32px -16px rgba(181,54,29,.8)}
+.pfx .z[aria-pressed="true"]{background:var(--ink);color:var(--bg);box-shadow:0 18px 32px -16px rgba(61,34,16,.7)}
+/* 按类型一类一行：左边类型名，右边这一类的平台 */
+.rp-chips{display:flex;flex-direction:column;gap:0}
+.rp-cg{display:grid;grid-template-columns:168px minmax(0,1fr);gap:20px;align-items:start;padding:18px 0;border-top:1px solid var(--line)}
+.rp-cg:first-child{border-top:0;padding-top:4px}
+.rp-cgh{display:flex;flex-direction:column;gap:2px;padding-top:12px}
+.rp-cgh b{font-family:var(--display);font-size:18px;font-weight:600;letter-spacing:-.01em}
+.rp-cgh span{font-size:13.5px;color:var(--muted)}
+.rp-chips__g{display:grid;grid-template-columns:repeat(auto-fill,minmax(232px,1fr));gap:12px 10px}
+.rp-chip{position:relative}
+.rp-chip .ai{position:absolute;right:12px;top:-10px;font-style:normal;font-size:12px;font-weight:600;line-height:1;padding:5px 10px;border-radius:999px;background:var(--btn);color:#fff;white-space:nowrap;box-shadow:0 8px 16px -6px rgba(236,96,0,.85)}
+.rp-chip.x .ai{animation:aiPulse 2.4s ease-in-out infinite}
+@keyframes aiPulse{0%,100%{box-shadow:0 8px 16px -6px rgba(236,96,0,.85),0 0 0 0 rgba(255,119,15,0)}50%{box-shadow:0 8px 16px -6px rgba(236,96,0,.85),0 0 0 6px rgba(255,119,15,.22)}}
+@media (prefers-reduced-motion:reduce){ .rp-chip.x .ai{animation:none} .pfx button{transition-delay:0s} }
+/* r13-end */
+/* r15-start ============================================================
+   排行里每家店名字下面的小标签（Google 评分 · 评价数）和排行下面那句结论。原来「口碑」那一屏并到这里了
+   ===================================================================== */
+.rank__rows{gap:14px}
+.rank__rows div{grid-template-columns:230px minmax(0,1fr) 44px}
+.rank__rows span{display:flex;flex-direction:column;gap:3px;overflow:visible}
+.rank__rows span em{font-style:normal;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rank__rows span small{display:flex;align-items:center;gap:5px;font-size:13px;font-weight:500;color:var(--muted);white-space:nowrap}
+.rank__rows span small svg{flex:none;width:13px;height:13px;fill:var(--honey,#F3A833)}
+.rank__rows .me span small{color:var(--accent-ink)}
+.rank__say{display:flex;align-items:flex-start;gap:12px;margin-top:10px;padding:18px 22px;border-radius:20px;background:linear-gradient(90deg,#FFF2D2,color-mix(in srgb,#FFF2D2 30%,transparent));font-family:var(--display);font-size:clamp(17px,1.7vw,21px);line-height:1.45;font-weight:600;letter-spacing:-.01em;opacity:0;transform:translateY(10px);transition:opacity .6s var(--ease) .9s,transform .7s var(--ease) .9s}
+.rank.in .rank__say{opacity:1;transform:none}
+.rank__say svg{flex:none;width:22px;height:22px;margin-top:3px;fill:#F3A833}
+.rank__say em{font-style:normal;color:var(--miss)}
+/* r15-end */
+/* 左上角「GEO Check」是回首页的链接，外观不变 */
+a.brand{color:inherit;text-decoration:none;cursor:pointer}
 @media (max-width:900px){
   .hero{grid-template-columns:minmax(0,1fr);gap:48px;padding-block:56px 64px}
 }

@@ -9,12 +9,13 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Noto+Sans+SC:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="/static/story.css?v=20">
+<link rel="stylesheet" href="/static/story.css?v=44">
+<link rel="stylesheet" href="/static/loading.css?v=44">
 </head>
 <body>
 <header class="top" id="top">
   <div class="wrap top__in">
-    <a class="brand" href="/" id="toHome" aria-label="回到首页"><i aria-hidden="true"></i>GEO Check</a>
+    <a class="brand" href="/" id="toHome" aria-label="回到首页"><i aria-hidden="true"></i>GEO Check<!-- 报告页：后面接上这家店的小图和名字，「GEO Check for 包之面」 --><span class="brand__for" id="brandFor" hidden><em>for</em><img id="brandPic" alt="" hidden><b id="brandName"></b></span></a>
     <nav class="top__nav glass" aria-label="首页导航">
       <a href="#geo" class="hide-s" id="toGeo">什么是 GEO</a>
       <a href="#how" class="hide-s" id="toHow">报告里有什么</a>
@@ -42,8 +43,6 @@
           <button class="btn" type="submit">查我的店<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 7l5 5-5 5"/></svg></button>
         </form>
         <p class="hint" id="hint" aria-live="polite"><span>免费</span><span>约 1 分钟</span><span>只替你问，不改你的任何资料</span></p>
-        <!-- 多家分店时选一家；把握低时确认是不是这家（story.js showPick） -->
-        <div class="pick" id="pick" hidden aria-live="polite"><p class="pick__t" id="pickT"></p><div class="pick__l" id="pickL"></div><button type="button" class="pick__no" id="pickNo"></button></div>
         <!-- 演示版带了两家测好的店，点一下直接看它的报告 -->
         <p class="tries"><span>试试这两家</span><button type="button" data-try="baonoodlehouse.com">Bao Noodle House</button><button type="button" data-try="easyjoybuffet.com">Easy Joy</button></p>
       </div>
@@ -266,15 +265,15 @@
               <button type="button" class="rp-ph" data-ld="photo" data-skb aria-label="放大看第 3 张照片"><img alt=""></button>
               <button type="button" class="rp-ph" data-ld="photo" data-skb aria-label="放大看第 4 张照片"><img alt=""></button>
             </div>
-            <figcaption><img class="pi" data-pf="google" alt="">照片来自你的 Google 店铺和客人的评价</figcaption>
+            <figcaption><img class="pi" data-pf="google" alt=""><span data-fx="cvCap">照片来自 Google 店铺和客人的评价</span></figcaption>
           </figure>
         </div>
-        <a class="cv__down glass" href="#r-score" data-goto>往下看，AI 怎么说你<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v13M7 13l5 5 5-5"/></svg></a>
+        <a class="cv__down glass" href="#r-score" data-goto><span data-fx="cvDown">往下看，AI 怎么说</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v13M7 13l5 5 5-5"/></svg></a>
       </header>
 
       <section class="scn scn--deep" id="r-score" data-ld="score" data-rail="得分">
         <div class="wrap">
-          <div class="scn__h"><p class="scn__k"><b>1</b>你的得分</p><h2 class="ty" id="hScore"></h2></div>
+          <div class="scn__h" data-n="1"><p class="scn__k"><b>1</b><span data-fx="kScore">得分</span></p><h2 class="ty" id="hScore"></h2></div>
           <div class="sc" id="sc"></div>
           <div class="vit" id="vit"></div>
         </div>
@@ -284,28 +283,35 @@
 
       <section class="scn scn--sand" id="r-ai" data-ld="ai" data-rail="AI 怎么说">
         <div class="wrap">
-          <div class="scn__h"><p class="scn__k"><b>2</b>客人问 AI，AI 怎么说</p><h2 class="ty" id="hAi"></h2><p class="scn__lead" id="lAi"></p></div>
+          <div class="scn__h" data-n="2"><p class="scn__k"><b>2</b><span data-fx="kAi">客人问 AI，AI 怎么说</span></p><h2 class="ty" id="hAi"></h2><p class="scn__lead" id="lAi"></p></div>
+          <!-- 一对一：这家店 对 被 AI 说到最多的那家店 -->
+          <div class="duel" id="duelAi" data-io hidden></div>
           <div class="qa" id="qa"></div>
           <div class="rank rise" id="rank" data-io></div>
+          <!-- 底部说明：第一版还在问 / 问满后 AI 每次回答不一样（story.js renderQA，2026-12-03 Fyno 加） -->
           <p class="note" id="aiNote" style="margin-top:14px"></p>
         </div>
       </section>
 
-      <section class="scn" id="r-src" data-ld="ai" data-rail="AI 看哪里">
+      <section class="scn" id="r-src" data-ld="ai" data-rail="官网">
         <div class="wrap">
-          <div class="scn__h"><p class="scn__k"><b>3</b>AI 回答之前，先看哪些网站</p><h2 class="ty" id="hSrc"></h2><p class="scn__lead" id="lSrc"></p></div>
-          <div class="src" id="src"></div>
+          <div class="scn__h" data-n="3"><p class="scn__k"><b>3</b><span id="kSrc">官网对比</span></p><h2 class="ty" id="hSrc"></h2><p class="scn__lead" id="lSrc"></p></div>
+          <!-- 官网对比：两个画出来的浏览器窗口（里面是官网截图），下面一行一行面对面比。story.js 的 renderSrc() 画 -->
+          <div class="sv" id="sv"></div>
           <p class="take rise d2" id="tSrc"></p>
-          <div class="fold" id="sitesFold"><button type="button" class="fold__b" aria-expanded="false"><span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><div class="fold__c"><div><ul class="sites" id="sites"></ul></div></div></div>
+          <!-- 后端的备注（比如「这几项判不了」），和「示例数据」的说明 -->
+          <p class="note sv__note" id="svNote" hidden></p>
         </div>
       </section>
 
-      <section class="scn scn--peach" id="r-map" data-ld="map" data-rail="地图">
+      <section class="scn scn--deep" id="r-map" data-ld="map" data-rail="地图">
         <div class="wrap">
-          <div class="scn__h"><p class="scn__k"><b>4</b>附近的人，在地图上搜不搜得到你</p><h2 class="ty" id="hMap"></h2><p class="scn__lead" id="lMap"></p></div>
+          <div class="scn__h" data-n="4"><p class="scn__k"><b>4</b><span data-fx="kMap">附近的人，在地图上搜不搜得到</span></p><h2 class="ty" id="hMap"></h2><p class="scn__lead" id="lMap"></p></div>
           <div class="rp-mapw">
             <div class="rp-map" id="rmap"></div>
             <div class="rp-mside rise">
+              <!-- 店卡：照片、全名、真实地址，可以点去 Google 地图核对 -->
+              <div class="rp-store" id="rstore"></div>
               <div class="rp-cell" id="rcell" aria-live="polite"></div>
               <p class="rp-legend"><span><i class="t"></i>前 3 名</span><span><i class="m"></i>第 4–10 名</span><span><i class="o"></i>10 名以后</span></p>
               <p class="note">把鼠标放在地图的圆圈上，看那个路口的前 3 名。</p>
@@ -316,9 +322,9 @@
 
       <section class="scn" id="r-pf" data-ld="pf" data-rail="平台">
         <div class="wrap">
-          <div class="scn__h"><p class="scn__k"><b>5</b>该开的平台，开了没有</p><h2 class="ty" id="hPf"></h2><p class="scn__lead" id="lPf"></p></div>
-          <div class="rp-ratio" id="ratio" aria-hidden="true"></div>
-          <div class="rp-pfbar"><div class="seg" id="pfseg"><span class="thumb"></span></div></div>
+          <div class="scn__h" data-n="5"><p class="scn__k"><b>5</b><span data-fx="kPf">该开的平台，开了没有</span></p><h2 class="ty" id="hPf"></h2><p class="scn__lead" id="lPf"></p></div>
+          <!-- 一根能点的条：有这家店的 / 那家店有这家没有的 / 两家都没有的，各一段，宽度按个数。点哪一段，下面只看哪一种 -->
+          <div class="pfx" id="pfseg" role="group" aria-label="按有没有筛选" data-skb></div>
           <div class="rp-chips" id="chips"></div>
           <!-- 资料核对：各平台上的电话、地址（以后还有营业时间）和 Google 上一不一样 -->
           <div class="nap rise" id="nap"></div>
@@ -327,23 +333,16 @@
         </div>
       </section>
 
-      <section class="scn scn--honey" id="r-rep" data-ld="rev" data-rail="口碑">
-        <div class="wrap">
-          <div class="scn__h"><p class="scn__k"><b>6</b>你的口碑，和常被推荐的店比</p><h2 class="ty" id="hRep"></h2><p class="scn__lead" id="lRep"></p></div>
-          <div class="rep" id="rep"></div>
-        </div>
-      </section>
-
       <section class="scn" id="r-next" data-ld="score" data-rail="下一步">
         <div class="wrap">
-          <div class="scn__h"><p class="scn__k"><b>7</b>总结和下一步</p><h2 class="ty" id="hSum"></h2></div>
+          <div class="scn__h" data-n="6"><p class="scn__k"><b>6</b><span data-fx="kNext">总结和下一步</span></p><h2 class="ty" id="hSum"></h2></div>
           <div class="rp-sum" id="sum"></div>
         </div>
       </section>
 
       <section class="scn scn--deep" id="r-plan" data-ld="score">
         <div class="wrap">
-          <div class="scn__h"><p class="scn__k">先做这几件事</p><h2 class="ty" id="hNext"></h2><p class="scn__lead">勾一件你打算做的事，看左边的分数怎么变。点开看为什么、怎么做。</p></div>
+          <div class="scn__h"><p class="scn__k"><span data-fx="kPlan">先做这几件事</span></p><h2 class="ty" id="hNext"></h2><p class="scn__lead" data-fx="planLead">勾一件打算做的事，看左边的分数怎么变。点开看为什么、怎么做。</p></div>
           <div class="rp-plan">
             <div class="rp-proj rise"><p>做完以后，预计得分</p><b id="projN"></b><div class="rp-pbar"><i class="base" id="projBase"></i><i class="gain" id="projBar"></i></div><p class="from" id="projFrom"></p><p class="note">加分是按各项得分估算的，不是保证。</p></div>
             <div class="rp-acts" id="acts"></div>
@@ -356,22 +355,22 @@
         <div class="wrap">
           <div class="ct">
             <div>
-              <h2>这些事，我们可以帮你一起做。</h2>
-              <p>15 分钟，讲清楚你的店先改哪里、怎么改。</p>
+              <h2 data-fx="ctH">这些事，我们可以一起做。</h2>
+              <p data-fx="ctP">15 分钟，讲清楚先改哪里、怎么改。</p>
               <div class="ct__go"><button type="button" class="btn" id="rCta">预约免费咨询<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 7l5 5-5 5"/></svg></button><button type="button" class="ct__alt" id="rAgain">再查一家店</button></div>
             </div>
             <div class="ct__card">
               <div class="ct__qr">二维码<br>放这里</div>
               <ul>
                 <li><i></i><b>公司名和 logo</b></li>
-                <li><img class="pi" data-pf="instagram" alt="">@你的 Instagram</li>
+                <li><img class="pi" data-pf="instagram" alt="">Instagram 账号</li>
                 <li><i></i>电话或邮箱</li>
               </ul>
             </div>
           </div>
         </div>
       </section>
-      <div class="wrap rp-foot"><span>GEO Check</span><span>只替你问 AI，不改你的任何资料。</span></div>
+      <div class="wrap rp-foot"><span data-fx="footL">GEO Check</span><span id="footR"></span></div>
     </div>
   </section>
 </main>
@@ -386,8 +385,10 @@
 </div>
 
 <noscript><p style="padding:24px;text-align:center">这一页要打开 JavaScript 才能用。</p></noscript>
-<script src="/static/copy.js?v=20" defer></script>
-<script src="/static/sample-hours.js?v=20" defer></script>
-<script src="/static/story.js?v=20" defer></script>
+<script src="/static/copy.js?v=44" defer></script>
+<script src="/static/sample-hours.js?v=44" defer></script>
+<script src="/static/sample-site-check.js?v=44" defer></script>
+<script src="/static/loading.js?v=44" defer></script>
+<script src="/static/story.js?v=44" defer></script>
 </body>
 </html>

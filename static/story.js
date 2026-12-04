@@ -130,7 +130,27 @@ $('#showBody').addEventListener('mouseleave', () => { hovering = false; });
    流程：读数据 → build() 整理成页面要用的样子 → 每一屏各自 render → 加载动画一屏一屏亮出来。
    ===================================================================== */
 const T = window.COPY, rpEl = $('#rp'), prog = $('#prog');
-const t = (s, v) => String(s).replace(/\{(\w+)\}/g, (_, k) => v && v[k] != null ? v[k] : '');
+/* G：每一句都能用的词。name = 这家店的短名，rival = 平台那一屏拿来比的店。build() 里填。 */
+let G = {};
+const CJK = /[\u3400-\u9fff\uf900-\ufaff]/, LAT = /[A-Za-z0-9]/;
+/* 英文或数字紧挨着中文时补一个空格：「夸Easy Joy」→「夸 Easy Joy」 */
+const pad = (prev, v, next) => { v = String(v); return (prev && CJK.test(prev) && LAT.test(v.charAt(0)) ? ' ' : '') + v + (next && CJK.test(next) && LAT.test(v.charAt(v.length - 1)) ? ' ' : ''); };
+/* 把 {词} 换成值。先在 v 里找，找不到再用 G 里的（所以 {name} 哪一句都能直接写） */
+const t = (s, v) => { s = String(s); return s.replace(/\{(\w+)\}/g, (m, k, off) => { const x = v && v[k] != null ? v[k] : G[k]; if (x == null) return ''; return pad(s.slice(0, off).replace(/(<[^>]*>)+$/, '').slice(-1), x, s.slice(off + m.length).replace(/^(<[^>]*>)+/, '').charAt(0)); }); };
+const plain = s => { const d = document.createElement('i'); d.innerHTML = s; return d.textContent; };
+/* 报告里怎么称呼一家店。有中文名用中文名：「Bao Noodle House 包之面」→「包之面」。
+   没有中文名：去掉括号和「 - 分店」；自己这家店再去掉后面的品类词：「Easy Joy Dim Sum & AYCE Hot Pot」→「Easy Joy」。
+   后台以后可以直接给 store.short_name，有就用它，不用猜。 */
+const TAIL = /\s+(?:hand[- ]?pulled|dim sum|ayce|all you can eat|hot ?pot|korean|bbq|barbecue|restaurant|noodles?|dumplings?|kitchen|buffet|cafe|bistro|grill|house|cuisine|sushi|ramen)\b.*$/i;
+function shortName(n, own){
+  n = String(n || '').replace(/\s*[（(][^）)]*[）)]\s*/g, ' ').split(/\s+[-–|·]\s+/)[0].trim();
+  const zh = n.match(/[\u4e00-\u9fff]{2,}/); if (zh) return zh[0];
+  if (own || n.length > 24){ const cut = n.replace(TAIL, '').trim();   /* 别家店只有名字太长时才裁：「1915 Lanzhou Hand Pulled Noodles & Dumplings」→「1915 Lanzhou」 */ if (cut.split(/\s+/).length >= 2) return cut; }
+  return n;
+}
+/* 后台写好的句子里也有「你」（比如「先做这几件事」）。数据不改，只在显示的时候换成店名 */
+const noYou = s => String(s == null ? '' : s).replace(/你自己(?=能|可以)/g, '自己').replace(/你(?:们|自己)?(?:的?店铺?|家店)?(的)?/g, (m, de, off, str) => de ? pad(str.charAt(off - 1), G.raw, '的') + '的' : pad(str.charAt(off - 1), G.raw, str.charAt(off + m.length)));
+const PIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const nf = n => Number(n || 0).toLocaleString('en-US');
 const CHK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
@@ -148,6 +168,9 @@ function build(d){
   const st = d.store || {}, por = d.portrait || {}, dim = {};
   ((d.score || {}).dims || []).forEach(x => { if (x.score != null) dim[x.key] = x; });
   const nDims = Object.keys(dim).length || 1, total = (d.score || {}).total || 0;
+  /* 店名：报告里不写「你」，每一句都写这家店的短名 */
+  const name = st.short_name || shortName(st.name, true), rp = d.rival_platforms || {};
+  G = { raw: name, name: esc(name), rival: rp.name ? esc(shortName(rp.name)) : '' };
 
   /* 问题：每个问题、每个 AI 问了几遍，哪几遍推荐了这家店 */
   const qs = (d.questions || []).map(q => {
@@ -158,21 +181,42 @@ function build(d){
   const eng = ENG.map((e, i) => ({ n: qs.reduce((a, q) => a + q.runs[i].length, 0), rec: qs.reduce((a, q) => a + q.runs[i].filter(r => r['class'] === 'recommend').length, 0) }));
   const asked = eng[0].n + eng[1].n, rec = eng[0].rec + eng[1].rec;
 
-  /* 对手：AI 回答里出现最多的几家。评分还没查到的店，先用示例数字（页面上会注明） */
-  const rivals = (d.rivals || []).map(r => ({ name: r.name, count: r.count || 0, rating: r.rating, reviews: r.review_count }));
-  let repRivals = rivals.filter(r => r.rating && r.reviews).slice(0, 3), repSim = false;
-  if (!repRivals.length && rivals.length){
-    repSim = true;
-    repRivals = rivals.slice(0, 3).map(r => { let h = 0; for (const c of r.name) h = (h * 31 + c.charCodeAt(0)) >>> 0; return { name: r.name, count: r.count, rating: Math.round((4.3 + (h % 5) / 10) * 10) / 10, reviews: Math.round((st.review_count || 500) * (1.6 + (h % 23) / 10) / 10) * 10 }; });
-  }
+  /* 别的店：AI 回答里出现最多的几家，说到最多的排最前。评分和评价数是后台查到的，没查到就不显示，不编。
+     报告里不泛泛地写「对手」，每一屏都写那一项上领先的那家店：
+       AI 怎么说 → rivals[0]（被说到最多）　AI 看哪里 → siteLead（官网被读得最多）
+       地图 → 排第一次数最多的（renderMap 里算）　平台 → rival_platforms 那一家　评价数 → 排行里评价最多的那家（renderQA 里算） */
+  const rivals = (d.rivals || []).map(r => ({ name: r.name, short: shortName(r.name), count: r.count || 0, rating: r.rating, reviews: r.review_count })).sort((a, b) => b.count - a.count);
+  const siteLead = (d.sites || []).filter(s => s.kind === 'rival').sort((a, b) => b.count - a.count).map(s => ({ name: shortName(String(s.kind_zh || '').replace(/\s*的官网$/, '') || s.name || s.domain), domain: s.domain, count: s.count }))[0] || null;
+  /* 官网对比：这家店的官网（site_check）对 官网被 AI 读得最多的那家店的官网（rival_site_check）。
+     谁是「读得最多的那家」、两边各被读了几次，看 leaders.website。
+     新后台的 result.json 里这三样都有。仓里 data/ 下的两份旧结果没有，就用 static/sample-site-check.js
+     里存的那一份（页面上会标「示例数据」）。连示例也没有时，退回去用 sites / own_site 里的次数，只比次数。
+     这里只是把后端的数整理成页面好用的样子，分数、做到几项、差几项都是后端算好的，前端不自己算。 */
+  const SS = (window.SAMPLE_SITE_CHECK || {})[d.key], siteSample = !d.site_check && !!SS, sc = d.site_check || (SS && SS.site_check) || null, rsc = d.rival_site_check || (SS && SS.rival_site_check) || null, lw = ((siteSample ? SS.leaders : d.leaders) || {}).website || null;
+  const host = u => String(u || '').replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/.*$/, '');
+  /* 问题的 id → 文字；AI 读官网时记的是问题 id */
+  const qText = {}; ((siteSample ? SS.questions : d.questions) || []).forEach(q => { if (q.id) qText[q.id] = q.text_zh || q.text; });
+  const siteSide = (c, dom, pg) => { const g = {}; ((c || {}).groups || []).forEach(x => { g[x.key] = { name: x.name, good: x.good || 0, missing: x.missing || 0, items: (x.items || []).map(i => ({ key: i.key, name: i.name, ok: i.ok, see: i.see || '' })) }; });
+    const ids = []; (pg || []).forEach(p => (p.questions || []).forEach(q => { if (ids.indexOf(q) < 0) ids.push(q); }));   /* AI 是回答哪几个问题时读了这个官网 */
+    return { has: !!c, ok: !!c && c.ok_fetch !== false && !c.blocked, blocked: !!(c && c.blocked), third: !!(c && c.third_party), url: c ? (c.final_url || c.url) : (dom ? 'https://' + dom : ''), domain: dom || host(c && (c.final_url || c.url)), shots: ((c || {}).shots || []).slice(0, 3),
+      score: c && c.score != null ? c.score : null, good: c ? c.good : null, missing: c ? c.missing : null, notes: (c && c.notes) || [], groups: g, order: ((c || {}).groups || []).map(x => x.key), qs: ids.map(q => qText[q]).filter(Boolean) }; };
+  const rivalDom = (rsc && rsc.domain) || (lw && lw.domain) || (siteLead && siteLead.domain) || '';
+  const site = { sample: siteSample, hasLead: !!(lw || siteLead), lead: lw ? shortName(String(lw.whose || '').replace(/\s*的官网$/, '') || lw.domain) : siteLead ? siteLead.name : '',
+    own: lw ? (lw.you || 0) : ((d.own_site || {}).count || 0), rival: lw ? (lw.count || 0) : siteLead ? siteLead.count : 0,
+    me: siteSide(sc, host(st.website) || (d.own_site || {}).domain, ((siteSample ? SS.own_site : d.own_site) || {}).pages),
+    them: siteSide(rsc, rivalDom, ((((siteSample ? SS.sites : d.sites) || []).filter(s => s.domain === rivalDom)[0]) || {}).pages) };
 
-  /* 平台：y = 有你，x = 对手有你没有，z = 都没有。unsure = 这次没查到（第一版交出时还没搜完的平台也是这样），不算进来，免得写成「没有你」 */
-  const rp = d.rival_platforms || {}, rf = rp.found || {}, hasRival = !!rp.name;
-  const pf = (((d.platforms || {}).rows) || []).filter(r => !r.error && !r.unsure && (r.kind === 'page' || r.kind === 'mention')).map(r => ({ key: r.key, name: String(r.name).replace(' 地图', ' 地图'), sub: r.sub, domain: r.domain, cat: r.found ? 'y' : (!hasRival || rf[r.key]) ? 'x' : 'z' }));
+  /* 平台：y = 有这家店，x = 拿来比的那家有、这家没有，z = 两家都没有 */
+  const rf = rp.found || {}, hasRival = !!rp.name;
+  /* 每个平台再带两样：kind（page = 店里自己能开的平台，mention = 要别人来写的媒体、榜单）和 ai（AI 回答时读了这个网站几次，
+     从 sites 里按域名对；榜单那几行和媒体是同一个域名，次数只记在媒体那一行上） */
+  const aiOf = dom => { const s = (d.sites || []).filter(x => dom && (x.domain === dom || String(x.domain).endsWith('.' + dom)))[0]; return s ? s.count || 0 : 0; };
+  const srcN = k => (((d.source_groups || []).filter(g => g.kind === k)[0]) || {}).count || 0;
+  const pf = (((d.platforms || {}).rows) || []).filter(r => !r.error && !r.unsure && (r.kind === 'page' || r.kind === 'mention')).map(r => ({ key: r.key, name: String(r.name).replace(' 地图', ' 地图'), sub: r.sub, kind: r.kind, cls: r['class'] || '', domain: r.domain, ai: /^cat_/.test(r.key) ? 0 : aiOf(r.domain), cat: r.found ? 'y' : (!hasRival || rf[r.key]) ? 'x' : 'z' }));
   const nap = (((d.platforms || {}).rows) || []).filter(r => !r.error && !r.base && (r.phone_ok != null || r.addr_ok != null || r.hours_ok != null)).map(r => ({ key: r.key, name: r.name, phone_ok: r.phone_ok, addr_ok: r.addr_ok, hours_ok: r.hours_ok }));
   /* 营业时间：Google 上的（store.hours）对比各平台上的。平台那一行有真实的 hours 就用真实的；
      没有就用 static/sample-hours.js 里的示例（页面上会标「示例数据」）。网址加 ?hours=ok 可以看全对的样子。 */
-  /* 后台已经真的读过各平台的店铺页（platforms.deep_done）：只用真实的营业时间，不再拿示例数据补（2026-12-02）。 */
+  /* 后台已经真的读过各平台的店铺页（platforms.deep_done）：只用真实的营业时间，不再拿示例数据补（Jaye 2026-12-02 的修补） */
   const SH = ((d.platforms || {}).deep_done ? {} : (window.SAMPLE_HOURS || {})[d.key]) || {}, toMap = a => { const o = {}; (a || []).forEach(x => { o[x.day] = hNorm(x.hours); }); return o; };
   let hRef = toMap(st.hours), hSample = false; if (!Object.keys(hRef).length && SH.google){ hRef = {}; Object.keys(SH.google).forEach(k => { hRef[k] = hNorm(SH.google[k]); }); hSample = true; }
   const hRows = !Object.keys(hRef).length ? [] : (((d.platforms || {}).rows) || []).filter(r => !r.error && !r.base && r.found).map(r => {
@@ -183,21 +227,21 @@ function build(d){
 
   /* 七个方面 → 做得好的 / 要改进的（带一句有数字的话） */
   const facts = k => { const f = Object.assign({}, (dim[k] || {}).facts || {}); f.miss = (f.n || 0) - (f.found || 0); f.out = (f.n || 0) - (f.top3 || 0); f.bad = (f.bad || []).length; f.rating = st.rating; f.reviews = nf(st.review_count); f.med_n = nf(f.med_n); f.asked = asked; f.rec = rec; return f; };
-  const dims = Object.keys(dim).filter(k => T.dims[k]).map(k => { const good = dim[k].score >= 60, c = T.dims[k]; return { key: k, score: dim[k].score, good, to: c.to, title: good ? c.tGood : c.tBad, line: t(good ? c.good : c.bad, facts(k)) }; });
+  const dims = Object.keys(dim).filter(k => T.dims[k]).map(k => { const good = dim[k].score >= 60, c = T.dims[k]; return { key: k, score: dim[k].score, good, to: c.to, title: plain(t(good ? c.tGood : c.tBad)), line: plain(t(good ? c.good : c.bad, facts(k))) }; });
   const ORDER = ['ai', 'reputation', 'map', 'website', 'media', 'platforms', 'consistency'];
   const good = dims.filter(x => x.good).sort((a, b) => ORDER.indexOf(a.key) - ORDER.indexOf(b.key)), bad = dims.filter(x => !x.good).sort((a, b) => a.score - b.score);
 
   /* 行动：每件事大概能加几分。数据里没有这个数，这里按「把对应那一项补到 70 分」估算 */
   const GAIN = { media: 'media', dish: 'website', engine: 'ai', site: 'website', website: 'website', platforms: 'platforms', map: 'map', reviews: 'reputation' };
-  const actions = (d.actions || []).map(a => { const x = dim[GAIN[a.id]]; return { id: a.id, title: a.title, see: a.see, do: a['do'], gain: x && x.score < 70 ? Math.max(1, Math.round((70 - x.score) / nDims)) : 0 }; });
+  const actions = (d.actions || []).map(a => { const x = dim[GAIN[a.id]]; return { id: a.id, title: noYou(a.title), see: noYou(a.see), do: noYou(a['do']), gain: x && x.score < 70 ? Math.max(1, Math.round((70 - x.score) / nDims)) : 0 }; });
 
   const groups = (d.source_groups || []).slice(), own = groups.filter(g => g.kind === 'own')[0] || { count: 0, names: [] };
   return {
-    key: d.key, date: d.asked_on, store: st, total, nap, demoBad: !!d._demoBad, hours: { ref: hRef, rows: hRows, sample: hSample }, dim, dims, good, bad, qs, eng, asked, rec, rivals, repRivals, repSim, pf, pfN, rivalName: rp.name || '', actions,
+    key: d.key, name, date: d.asked_on, store: st, total, siteLead, site, aiPos: 1 + rivals.filter(r => r.count > rec).length, nap, demoBad: !!d._demoBad, hours: { ref: hRef, rows: hRows, sample: hSample }, dim, dims, good, bad, qs, eng, asked, rec, rivals, pf, pfN, pfClasses: ((d.platforms || {}).classes || []).slice(), pfRead: { page: srcN('claimable'), mention: srcN('editorial') }, rivalName: rp.name ? shortName(rp.name) : '', actions,
     photos: [por.photo].concat(por.photos || []).filter(Boolean).slice(0, 4), dishes: (por.dishes || []).slice(0, 3), quote: (por.quotes || [])[0],
     groups: groups.filter(g => g.kind !== 'own').sort((a, b) => b.count - a.count), own, srcTotal: groups.reduce((a, g) => a + (g.count || 0), 0), sites: (d.sites || []).slice(0, 8), grid: d.grid || null,
-    fill: d.fill || null, range: (d.overall || {}).rate_range || null,
-    verdict: total >= 76 ? T.verdictHigh : (st.rating >= 4.5 ? T.verdictLoved : T.verdictUnknown)
+    fill: d.fill || null, range: (d.overall || {}).rate_range || null,   /* 第一版还在问 / 问满后的范围（2026-12-03 Fyno 加） */
+    verdict: t(total >= 76 ? T.verdictHigh : (st.rating >= 4.5 ? T.verdictLoved : T.verdictUnknown))
   };
 }
 
@@ -235,7 +279,7 @@ if (!RM){
   $$('.scn--deep, .scn--orange').forEach(s => s.addEventListener('mousemove', e => { const r = s.getBoundingClientRect(); s.style.setProperty('--mx', (e.clientX - r.left).toFixed(0) + 'px'); s.style.setProperty('--my', (e.clientY - r.top).toFixed(0) + 'px'); }));
 }
 function renderCover(){
-  const s = M.store, h = $('#rName'), PIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>';
+  const s = M.store, h = $('#rName');
   h.classList.toggle('long', String(s.name).length > 22); tySet(h, esc(s.name));
   $('#rMeta').innerHTML = PIN + '<span>' + esc(s.address) + '</span>';
   $('#rBadge').innerHTML = '<img class="pi" src="' + ic('google') + '" alt="Google">' + STAR + '<b>' + esc(s.rating) + '</b><span>' + nf(s.review_count) + ' 条评价</span>';
@@ -254,14 +298,29 @@ function renderScore(){
   const s = M.total, band = s < 50 ? 'low' : s < 76 ? 'mid' : 'high';
   tySet($('#hScore'), M.verdict);
   const pts = (M.bad.length ? M.good.slice(0, 1) : M.good.slice(0, 3)).map(x => ['ok', x.line]).concat(M.bad.slice(0, 2).map(x => ['no', x.line]));
-  $('#sc').innerHTML = '<div class="sc__l"><p class="sc__n"><b data-count="' + s + '">' + s + '</b><span>/ 100</span><em>' + T.band[band] + '</em></p><div class="sc__bar" style="--p:' + s + '%" data-skb><i class="z1"></i><i class="z2"></i><i class="z3"></i><b><em>' + T.here + '</em></b></div><p class="sc__ax"><span>' + T.band.low + '</span><span>' + T.band.mid + '</span><span>' + T.band.high + '</span></p></div>' +
+  $('#sc').innerHTML = '<div class="sc__l"><p class="sc__n"><b data-count="' + s + '">' + s + '</b><span>/ 100</span><em>' + T.band[band] + '</em></p><div class="sc__bar" style="--p:' + s + '%" data-skb><i class="z1"></i><i class="z2"></i><i class="z3"></i><b><em>' + t(T.here) + '</em></b></div><p class="sc__ax"><span>' + T.band.low + '</span><span>' + T.band.mid + '</span><span>' + T.band.high + '</span></p></div>' +
     '<div class="sc__r"><ul class="sc__pts">' + pts.map((p, i) => '<li class="' + p[0] + '" style="--i:' + i + '"><i>' + (p[0] === 'ok' ? CHK : BANG) + '</i><span>' + esc(p[1]) + '</span></li>').join('') + '</ul><a class="btn rise d3" href="#r-plan" data-goto>' + T.toPlan + GO + '</a></div>';
   const g = M.grid, cells = (g && g.cells) || [], top3 = cells.filter(c => c.rank && c.rank <= 3).length, n20 = M.asked ? Math.round(M.rec / M.asked * 20) : 0, logos = M.pf.filter(p => p.cat === 'y').slice(0, 7);
   $('#vit').innerHTML =
-    '<a href="#r-ai" data-goto style="--k:0"><div class="vit__g"><div class="vg-dots">' + Array.from({ length: 20 }, (_, i) => '<i class="' + (i < n20 ? 'y' : '') + '" style="--i:' + i + '"></i>').join('') + '</div></div><p>' + M.rec + '<small>/ ' + M.asked + '</small></p><span>次提问，AI 推荐了你</span>' + ARR + '</a>' +
+    '<a href="#r-ai" data-goto style="--k:0"><div class="vit__g"><div class="vg-dots">' + Array.from({ length: 20 }, (_, i) => '<i class="' + (i < n20 ? 'y' : '') + '" style="--i:' + i + '"></i>').join('') + '</div></div><p>' + M.rec + '<small>/ ' + M.asked + '</small></p><span>' + t(T.vitAi) + '</span>' + ARR + '</a>' +
     '<a href="#r-map" data-goto style="--k:1"><div class="vit__g"><div class="vg-grid">' + cells.map((c, i) => '<i class="' + (!c.rank ? '' : c.rank <= 3 ? 't' : c.rank <= 10 ? 'm' : '') + '" style="--i:' + (i + 6) + '"></i>').join('') + '</div></div><p>' + top3 + '<small>/ ' + cells.length + '</small></p><span>个路口排进地图前 3</span>' + ARR + '</a>' +
-    '<a href="#r-pf" data-goto style="--k:2"><div class="vit__g"><div class="vg-logos">' + logos.map(p => '<img src="' + pfIcon(p.key) + '" alt="">').join('') + '</div></div><p>' + M.pfN.y + '<small>/ ' + M.pf.length + '</small></p><span>个平台和媒体上有你</span>' + ARR + '</a>' +
-    '<a href="#r-rep" data-goto style="--k:3"><div class="vit__g"><span class="stars" style="--v:' + (M.store.rating / 5 * 100).toFixed(1) + '%"><i>★★★★★</i><i>★★★★★</i></span></div><p>' + esc(M.store.rating) + '<small>分</small></p><span>' + nf(M.store.review_count) + ' 条 Google 评价</span>' + ARR + '</a>';
+    '<a href="#r-pf" data-goto style="--k:2"><div class="vit__g"><div class="vg-logos">' + logos.map(p => '<img src="' + pfIcon(p.key) + '" alt="">').join('') + '</div></div><p>' + M.pfN.y + '<small>/ ' + M.pf.length + '</small></p><span>' + t(T.vitPf) + '</span>' + ARR + '</a>' +
+    '<a href="#rank" data-goto style="--k:3"><div class="vit__g"><span class="stars" style="--v:' + (M.store.rating / 5 * 100).toFixed(1) + '%"><i>★★★★★</i><i>★★★★★</i></span></div><p>' + esc(M.store.rating) + '<small>分</small></p><span>' + nf(M.store.review_count) + ' 条 Google 评价</span>' + ARR + '</a>';
+}
+
+/* ---------- 一对一：这家店 对 这一项的第一名 ----------
+   两个大数字面对面，下面一条「拔河」的横条：橙色是这家店占的份额，滚到眼前时从一半一半滑到真实比例。
+   o = { label: 在比什么, me: 这家店的数, them: 第一名的数, name: 第一名的名字, note: 下面那句话（可以没有） } */
+function duel(box, o){
+  box.hidden = !o; if (!o) return;
+  const a = +o.me || 0, b = +o.them || 0, share = Math.max(3, Math.min(97, Math.round(a / (a + b || 1) * 100))), pic = M.store.image || M.photos[0];
+  const tag = a === b ? '' : '<em class="duel__tag">' + t(T.duelLead, { n: nf(Math.abs(a - b)) }) + '</em>';
+  box.className = 'duel ' + (a >= b ? 'win' : 'lose'); box.style.setProperty('--a', share + '%'); box.classList.remove('in');
+  box.innerHTML = '<p class="duel__k">' + o.label + '</p><div class="duel__row">' +
+    '<div class="duel__s me">' + (pic ? '<img src="' + esc(pic) + '" alt="">' : '<i>' + esc(M.name.charAt(0)) + '</i>') + '<div><span>' + G.name + (a > b ? tag : '') + '</span><p><b data-to="' + a + '">0</b><small>' + T.duelUnit + '</small></p></div></div>' +
+    '<em class="duel__vs" aria-hidden="true">VS</em>' +
+    '<div class="duel__s them"><div><span>' + (b > a ? tag : '') + esc(o.name) + '</span><p><b data-to="' + b + '">0</b><small>' + T.duelUnit + '</small></p></div><i>' + esc((String(o.name).match(/[A-Za-z\u4e00-\u9fff]/) || [String(o.name).charAt(0)])[0].toUpperCase()) + '</i></div></div>' +
+    '<div class="duel__bar" data-skb><i></i><i></i></div>' + (o.note ? '<p class="duel__n">' + o.note + '</p>' : '');
 }
 
 /* ---------- 02 AI 怎么说：问题 + 点阵 + 重放回答 ---------- */
@@ -269,19 +328,28 @@ let qSel = { q: 0, e: 0, r: 0 }, qTok = 0;
 function qPick(k){ const q = M.qs[k]; for (let e = 1; e >= 0; e--){ const r = q.runs[e].findIndex(x => x['class'] === 'recommend'); if (r >= 0) return { q: k, e, r }; } return { q: k, e: q.runs[1].length ? 1 : 0, r: 0 }; }
 function renderQA(){
   const dense = Math.max.apply(null, M.qs.map(q => Math.max(q.runs[0].length, q.runs[1].length)).concat([0])) > 4, LIM = 8;
-  tySet($('#hAi'), t(T.hAi, { asked: M.asked, rec: M.rec, c: M.rec / (M.asked || 1) < .5 ? 'r' : 'a' })); $('#lAi').textContent = T.lAi;
+  tySet($('#hAi'), t(T.hAi, { asked: M.asked, rec: M.rec, c: M.rec / (M.asked || 1) < .5 ? 'r' : 'a' })); $('#lAi').innerHTML = t(T.lAi);
   const qa = $('#qa'); qa.className = 'qa' + (dense ? ' qa--dense' : '');
-  qa.innerHTML = '<div class="qa__l"><p class="qa__eng">' + ENG.map((e, i) => '<span class="' + (M.eng[i].rec ? '' : 'zero') + '"><img class="pi" src="' + ic(e[1]) + '" alt="">' + e[2] + ' 推荐你 <b>' + M.eng[i].rec + '</b> / ' + M.eng[i].n + ' 次</span>').join('') + '</p><ol class="qa__list" id="qlist">' +
-    M.qs.map((q, k) => { let n = 0; return '<li class="' + (k >= LIM ? 'more' : '') + '"><button type="button" data-q="' + k + '"><span class="t">' + esc(q.zh) + '</span>' + (q.en ? '<small>' + esc(q.en) + '</small>' : '<small></small>') + '<span class="dots">' + ENG.map((e, i) => '<span class="g"><img class="pi" src="' + ic(e[1]) + '" alt="' + e[2] + '">' + q.runs[i].map((r, j) => { const hit = r['class'] === 'recommend'; return '<i class="' + (hit ? 'y' : '') + '" data-e="' + i + '" data-r="' + j + '" style="--i:' + (k * 4 + n++) + '" data-tip="' + e[2] + ' · 第 ' + (j + 1) + ' 次 · ' + (hit ? '<b>推荐了你</b>' + (r.position ? '，排第 ' + r.position : '') : '没提到你') + '"></i>'; }).join('') + '</span>').join('') + '</span><em class="' + (q.rec ? '' : 'zero') + '">' + q.rec + ' / ' + q.asked + '</em></button></li>'; }).join('') +
+  qa.innerHTML = '<div class="qa__l"><p class="qa__eng">' + ENG.map((e, i) => '<span class="' + (M.eng[i].rec ? '' : 'zero') + '"><img class="pi" src="' + ic(e[1]) + '" alt="">' + e[2] + ' ' + t(T.engRec) + ' <b>' + M.eng[i].rec + '</b> / ' + M.eng[i].n + ' 次</span>').join('') + '</p><ol class="qa__list" id="qlist">' +
+    M.qs.map((q, k) => { let n = 0; return '<li class="' + (k >= LIM ? 'more' : '') + '"><button type="button" data-q="' + k + '"><span class="t">' + esc(q.zh) + '</span>' + (q.en ? '<small>' + esc(q.en) + '</small>' : '<small></small>') + '<span class="dots">' + ENG.map((e, i) => '<span class="g"><img class="pi" src="' + ic(e[1]) + '" alt="' + e[2] + '">' + q.runs[i].map((r, j) => { const hit = r['class'] === 'recommend'; return '<i class="' + (hit ? 'y' : '') + '" data-e="' + i + '" data-r="' + j + '" style="--i:' + (k * 4 + n++) + '" data-tip="' + e[2] + ' · 第 ' + (j + 1) + ' 次 · ' + (hit ? '<b>' + t(T.tipYes) + '</b>' + (r.position ? '，排第 ' + r.position : '') : t(T.tipNo)) + '"></i>'; }).join('') + '</span>').join('') + '</span><em class="' + (q.rec ? '' : 'zero') + '">' + q.rec + ' / ' + q.asked + '</em></button></li>'; }).join('') +
     '</ol>' + (M.qs.length > LIM ? '<button type="button" class="qa__more" id="qaMore">' + t(T.qaAll, { n: M.qs.length }) + '</button>' : '') + '</div><div class="qa__r"><div class="qc-w"><div class="qc" id="qc" aria-live="polite"></div></div></div>';
   qSel = qPick(0); qShow(false);
   /* 排行 */
-  const rows = M.rivals.slice(0, 4).map(r => [r.name, r.count, 0]).concat([[T.you, M.rec, 1]]).sort((a, b) => b[1] - a[1]), max = Math.max.apply(null, rows.map(r => r[1]).concat([1])), lead = rows[0];
-  $('#rank').innerHTML = '<h3>' + (lead[2] ? t(T.rankAhead, { asked: M.asked }) : t(T.rankBehind, { asked: M.asked, count: lead[1], rec: M.rec })) + '</h3><div class="rank__rows">' + rows.map((r, i) => '<div class="' + (r[2] ? 'me' : '') + '"><span>' + esc(r[0]) + '</span><i style="--w:' + Math.max(2, Math.round(r[1] / max * 100)) + '%;--i:' + i + '"></i><b data-to="' + r[1] + '">0</b></div>').join('') + '</div>';
+  const rows = M.rivals.slice(0, 4).map(r => [r.short, r.count, 0, r.rating, r.reviews]).concat([[M.name, M.rec, 1, M.store.rating, M.store.review_count]]).sort((a, b) => b[1] - a[1]), max = Math.max.apply(null, rows.map(r => r[1]).concat([1])), lead = rows[0];
+  /* 开头先来一对一：这家店 对 被 AI 说到最多的那家店。那句结论放在对决下面，排行只留柱子 */
+  const L1 = M.rivals[0], say = lead[2] ? t(T.rankAhead, { asked: M.asked, rec: M.rec }) : t(T.rankBehind, { asked: M.asked, lead: esc(lead[0]), count: lead[1], rec: M.rec, pos: M.aiPos });
+  duel($('#duelAi'), L1 && { label: t(T.duelAi, { asked: M.asked }), me: M.rec, them: L1.count, name: L1.short, note: say });
+  /* 排行里每家店名字下面一个小标签：Google 评分 · 评价数（后台查到了才有）。下面一句结论：AI 常说到的店，评价是不是更多。
+     这就是原来「口碑」那一屏想说的全部，所以那一屏去掉了 */
+  const tag = r => r[3] && r[4] ? '<small>' + STAR + t(T.rankTag, { r: Number(r[3]).toFixed(1), n: nf(r[4]) }) + '</small>' : '';
+  const mine = M.store.review_count || 0, others = rows.filter(r => !r[2] && r[4]), more = others.filter(r => r[4] > mine), big = others.slice().sort((a, b) => b[4] - a[4])[0], x = big && mine ? big[4] / mine : 0;
+  const rev = !others.length || !mine ? '' : !more.length ? t(T.rankRevLead, { n: others.length }) :
+    t(more.length === others.length ? T.rankRevAll : T.rankRevSome, { n: others.length, m: more.length, big: esc(big[0]), bn: nf(big[4]), x: x >= 10 ? Math.round(x) : String(Math.round(x * 10) / 10) });
+  $('#rank').innerHTML = '<h3>' + (others.length ? T.rankTitle : T.rankTitlePlain) + '</h3><div class="rank__rows">' + rows.map((r, i) => '<div class="' + (r[2] ? 'me' : '') + '"><span><em>' + esc(r[0]) + '</em>' + tag(r) + '</span><i style="--w:' + Math.max(2, Math.round(r[1] / max * 100)) + '%;--i:' + i + '"></i><b data-to="' + r[1] + '">0</b></div>').join('') + '</div>' + (rev ? '<p class="rank__say">' + STAR + '<span>' + rev + '</span></p>' : '');
   $('#rank').classList.remove('in');
-  /* 底部说明：还在问 → 说明这是先回来的几次；问完了 → 说明 AI 每次回答不一样（有范围就写范围：rate_range 是比例，乘上提问次数） */
+  /* 底部说明：还在问 → 这是先回来的几次；问完了 → AI 每次回答不一样（有范围写范围：rate_range 是比例，乘上提问次数）。2026-12-03 Fyno 加 */
   const F = M.fill, R = M.range;
-  $('#aiNote').textContent = F && F.running ? t(T.aiPart, { asked: M.asked, total: F.target }) : R && M.asked >= 50 ? t(T.aiVary, { lo: Math.round(R[0] * M.asked), hi: Math.round(R[1] * M.asked) }) : T.aiVaryPlain;
+  $('#aiNote').textContent = F && F.running ? t(T.aiPart, { asked: M.asked, total: F.target }) : R && M.asked >= 50 ? t(T.aiVary, { lo: Math.round(R[0] * M.asked), hi: Math.round(R[1] * M.asked) }) : t(T.aiVaryPlain);
 }
 async function qShow(anim){
   const tok = ++qTok, q = M.qs[qSel.q], run = q.runs[qSel.e][qSel.r], e = ENG[qSel.e], qc = $('#qc'); if (!run) return;
@@ -290,10 +358,10 @@ async function qShow(anim){
   const hit = run['class'] === 'recommend', names = run.names || [], pos = hit ? (run.position || 0) : 0;
   let show = names.slice(0, 6).map((n, i) => [i + 1, n]); if (pos > 6) show = show.slice(0, 5).concat([[pos, names[pos - 1]]]);
   const rest = names.length - show.length, src = (run.cited_domains || []).slice(0, 5);
-  qc.innerHTML = '<p class="qc__q"><span id="qcQ"></span></p><p class="qc__who"><span><img class="pi" src="' + ic(e[1]) + '" alt="">' + e[2] + '<small>' + t(T.qcNth, { r: qSel.r + 1, n: q.runs[qSel.e].length }) + '</small></span><span class="qc__v ' + (hit ? 'good' : 'bad') + '">' + (hit ? (pos ? t(T.qcYes, { pos }) : '推荐了你') : T.qcNo) + '</span></p><ol class="ans">' +
-    show.map(r => '<li class="' + (r[0] === pos ? 'is-you' : '') + '"><span class="n">' + r[0] + '</span><span class="line"><span class="nm">' + esc(r[1]) + '</span></span><span class="you">你</span></li>').join('') +
+  qc.innerHTML = '<p class="qc__q"><span id="qcQ"></span></p><p class="qc__who"><span><img class="pi" src="' + ic(e[1]) + '" alt="">' + e[2] + '<small>' + t(T.qcNth, { r: qSel.r + 1, n: q.runs[qSel.e].length }) + '</small></span><span class="qc__v ' + (hit ? 'good' : 'bad') + '">' + (hit ? (pos ? t(T.qcYes, { pos }) : t(T.qcYesNoPos)) : t(T.qcNo)) + '</span></p><ol class="ans">' +
+    show.map(r => '<li class="' + (r[0] === pos ? 'is-you' : '') + '"><span class="n">' + r[0] + '</span><span class="line"><span class="nm">' + esc(r[1]) + '</span></span><span class="you">' + G.name + '</span></li>').join('') +
     (rest > 0 ? '<li class="more on"><span class="nm" style="opacity:1;filter:none;transform:none">' + t(T.qcMore, { n: rest }) + '</span></li>' : '') +
-    (hit ? '' : '<li class="is-miss"><span class="n">–</span><span class="line"><span class="nm">' + T.qcMiss + '</span></span><span class="you">你</span></li>') +
+    (hit ? '' : '<li class="is-miss"><span class="n">–</span><span class="line"><span class="nm">' + t(T.qcMiss) + '</span></span></li>') +
     '</ol><p class="qc__src">' + (src.length ? T.qcSrc + src.map(s => '<span>' + esc(s) + '</span>').join('') : T.qcNoSrc) + '</p>';
   const text = q.en || q.zh, el = $('#qcQ'), lis = $$('#qc .ans li:not(.more)');
   if (!anim || RM){ el.textContent = text; lis.forEach(li => li.classList.add('on')); return; }
@@ -317,29 +385,75 @@ $('#qa').addEventListener('click', e => {
   qSel = dot ? { q: +b.dataset.q, e: +dot.dataset.e, r: +dot.dataset.r } : qPick(+b.dataset.q); qShow(true);
 });
 
-/* ---------- 03 AI 看哪里 ---------- */
+/* ---------- 03 官网对比 ----------
+   这家店的官网 对 官网被 AI 读得最多的那家店的官网。上面两个画出来的浏览器窗口，里面是官网截图；
+   截图上贴着「没做到」的几项；窗口下面是 AI 读了几次和体检总分；再下面是四个方向的牌，可以一张一张展开看。
+   数据在 M.site（build() 里整理）。字段说明见 static/sample-site-check.js 开头和 docs/redesign-notes.md。 */
 function renderSrc(){
-  const own = M.own.count || 0, K = { rival: 'k-rival', editorial: 'k-editorial', claimable: 'k-claimable' }, rv = (M.groups.filter(g => g.kind === 'rival')[0] || {}).count || 0;
-  const v = { total: nf(M.srcTotal), own: nf(own), rival: nf(rv) }, mode = !own ? 'Zero' : own < rv ? 'Less' : 'Lead';
-  tySet($('#hSrc'), t(T['hSrc' + mode], v)); $('#lSrc').textContent = t(T.lSrc, v);
-  $('#tSrc').innerHTML = '<span>' + T['take' + mode] + '</span><a href="#r-plan" data-goto>' + T.takeGo + '</a>';
-  const lab = g => T.srcKinds[g.kind] || esc(g.label), eg = g => (g.names || []).length ? t(T.srcEg, { names: esc(g.names.slice(0, 3).join('、')) }) : '';
-  const tipOf = g => '<b>' + lab(g) + ' · ' + nf(g.count) + ' 次</b>' + (g.n_sites ? '<br>' + t(T.srcTipN, { n: g.n_sites }) : '') + (eg(g) ? '，' + eg(g) : '') + (T.srcWhy[g.kind] ? '<br>' + T.srcWhy[g.kind] : '');
-  const ownTip = '<b>' + T.srcKinds.own + ' · ' + nf(own) + ' 次</b><br>' + (own ? T.srcWhy.own : T.srcWhy.ownZero);
-  $('#src').innerHTML = '<div class="src__bar" data-skb>' + M.groups.map((g, i) => '<i class="' + (K[g.kind] || 'k-other') + '" data-k="' + i + '" data-tip="' + esc(tipOf(g)) + '" style="--n:' + Math.max(1, g.count) + ';--i:' + i + '"><b>' + nf(g.count) + '</b><span>' + lab(g) + '</span></i>').join('') + '<i class="k-own' + (own ? '' : ' zero') + '" data-k="' + M.groups.length + '" data-tip="' + esc(ownTip) + '" style="--n:' + Math.max(1, own) + ';--i:' + M.groups.length + '"><b>' + nf(own) + '</b><span>' + T.srcKinds.own + '</span></i></div><ul class="src__lg rise">' +
-    M.groups.map((g, i) => '<li data-k="' + i + '" data-tip="' + esc(tipOf(g)) + '"><span><i class="' + (K[g.kind] || 'k-other') + '"></i>' + lab(g) + '</span><small>' + eg(g) + '</small></li>').join('') +
-    '<li class="own" data-k="' + M.groups.length + '" data-tip="' + esc(ownTip) + '"><span><i class="k-own' + (own ? '' : ' zero') + '"></i>' + T.srcKinds.own + '</span><small>' + esc((M.own.names || []).join('、')) + '</small></li></ul>';
-  const max = Math.max.apply(null, M.sites.map(s => s.count).concat([1]));
-  $('#sites').innerHTML = M.sites.map(s => {
-    const p = M.pf.filter(x => x.domain && (s.domain === x.domain || s.domain.endsWith('.' + x.domain)))[0];
-    const st = s.kind === 'own' ? ['', T.siteOwn] : s.kind === 'rival' ? ['', esc(s.kind_zh || T.siteRival)] : p ? (p.cat === 'y' ? ['yes', T.siteYes] : ['no', T.siteNo]) : ['', esc(s.kind_zh || '')];
-    return '<li>' + (p ? '<img class="av" src="' + pfIcon(p.key) + '" alt="">' : '<span class="av">' + esc(String(s.name || s.domain).charAt(0)) + '</span>') + '<b>' + esc(s.name || s.domain) + '</b><span class="bar"><i class="' + (s.kind === 'own' ? 'k-own' : K[s.kind] || 'k-other') + '" style="--w:' + Math.round(s.count / max * 100) + '%"></i><span>' + t(T.times, { n: s.count }) + '</span></span><em class="' + st[0] + '">' + st[1] + '</em></li>';
-  }).join('');
-  $('#sitesFold .fold__b span').textContent = t(T.sitesBtn, { n: M.sites.length }); $('#sitesFold').hidden = !M.sites.length;
+  const S = M.site, me = S.me, th = S.them, v = { own: nf(S.own), rival: nf(S.rival), lead: esc(S.lead), s1: me.score, s2: th.score };
+  /* 标题按这家店的情况选一句：没有可比的店 / 一次没被读 / 被读得比那家少 / 比那家多 */
+  const mode = !S.hasLead ? 'Solo' : !S.own ? 'Zero' : S.own < S.rival ? 'Less' : 'Lead';
+  $('#kSrc').innerHTML = t(S.hasLead ? T.kSrcVs : T.kSrcSolo, v);
+  tySet($('#hSrc'), t(T['hSrc' + mode], v)); $('#lSrc').innerHTML = t(S.hasLead ? T.lSrc : T.lSrcSolo, v);
+  const pic = M.store.image || M.photos[0], ini = s => esc((String(s).match(/[^\s\d!-\/:-@\[-`{-~]/) || [String(s).charAt(0)])[0].toUpperCase());
+  const avMe = pic ? '<img class="av" src="' + esc(pic) + '" alt="">' : '<i class="av">' + ini(M.name) + '</i>', avTh = '<i class="av">' + ini(S.lead) + '</i>';
+  const X = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>', OUT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16L16 8M9 8h7v7"/></svg>';
+
+  /* 贴在截图上的标签：后端判「没做到」的项，贴最前面 3 张，多的写「还有 N 项」（不把截图盖住）。鼠标放上去看后端看到了什么。
+     一项都不差，就贴一张绿色的「N 项全做到」。 */
+  const tags = s => {
+    if (!s.has || !s.shots.length) return '';
+    const miss = []; s.order.forEach(k => s.groups[k].items.forEach(i => { if (i.ok === false) miss.push(i); }));
+    if (!miss.length) return '<span class="sv__tags"><span class="sv__tag ok" style="--i:0">' + CHK + t(T.svTagAll, { n: s.good }) + '</span></span>';
+    const show = miss.slice(0, 3), more = miss.length - show.length;
+    return '<span class="sv__tags">' + show.map((i, k) => '<span class="sv__tag p' + k + '" style="--i:' + k + '" data-tip="' + esc('<b>' + esc(i.name) + '</b>' + (i.see ? '<br>' + esc(i.see) : '')) + '">' + X + (T.svTags[i.key] || esc(i.name)) + '</span>').join('') +
+      (more > 0 ? '<span class="sv__tag more p5" style="--i:5">' + t(T.svTagMore, { n: more }) + '</span>' : '') + '</span>';
+  };
+  /* 一个画出来的浏览器窗口：三个小圆点 + 地址栏里的网址 + 里面的官网截图（最多 3 张，从上到下接起来，自己慢慢往下滚）。
+     点窗口会在新标签页打开真的官网。没有截图时窗口里写一句为什么。 */
+  const win = (s, cls) => '<figure class="sv__f ' + cls + '"><' + (s.url ? 'a href="' + esc(s.url) + '" target="_blank" rel="noopener"' : 'div') + ' class="sv__win" data-skb>' +
+    '<span class="sv__bar"><i></i><i></i><i></i><b>' + esc(s.domain || '') + '</b>' + (s.url ? OUT : '') + '</span>' +
+    '<span class="sv__view' + (s.shots.length ? '' : ' empty') + '">' + (s.shots.length ? '<span class="sv__film">' + s.shots.map(u => '<img src="' + esc(u) + '" alt="">').join('') + '</span><span class="sv__scan"></span>' + tags(s) : '<em>' + (s.blocked ? T.svBlocked : s.has && !s.ok ? T.svDown : T.svNoShot) + '</em>') + '</span>' +
+    '</' + (s.url ? 'a' : 'div') + '></figure>';
+  /* 窗口下面：是谁的官网、AI 回答时读了几次（大数字）、体检总分（圆环，后端的 score）、是回答哪几个问题时读的 */
+  const ring = (n, cls) => '<span class="sv__ring ' + cls + '" style="--p:' + Math.max(0, Math.min(100, n)) + '"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="43"/><circle cx="50" cy="50" r="43" pathLength="100"/></svg><span><b data-to="' + n + '">0</b><small>' + T.svScoreU + '</small></span></span>';
+  const stat = (s, cls, name, av, n, lose) => '<div class="sv__st ' + cls + '"><p class="sv__who">' + av + '<b>' + name + '</b></p><div class="sv__nums">' +
+    '<p class="sv__n' + (lose ? ' lose' : '') + '"><small>' + T.svReadsL + '</small><span><b data-to="' + n + '">0</b><em>' + T.duelUnit + '</em></span></p>' +
+    (s.score != null ? '<p class="sv__sc"><small>' + T.svScoreL + (s.missing != null ? ' · ' + (s.missing ? t(T.svGap, { n: s.missing }) : T.svNone) : '') + '</small>' + ring(s.score, cls) + '</p>' : '') + '</div>' +
+    (s.qs.length ? '<p class="sv__ask"><small>' + T.svAsk + '</small>' + s.qs.slice(0, 3).map(q => '<span>' + esc(q) + '</span>').join('') + (s.qs.length > 3 ? '<em>' + t(T.svMore, { n: s.qs.length }) + '</em>' : '') + '</p>' : '') + '</div>';
+
+  /* 四个方向：一排牌，鼠标移到哪张哪张展开。收着的时候只说结论（谁领先、各差几项）；
+     展开以后列出这个方向的每一项，两家各自做到没有。领先 / 打平 / 落后只看后端给的「差几项」谁少。 */
+  const keys = me.order.length ? me.order : th.order, gap = g => !g ? '–' : g.missing ? t(T.svGap, { n: g.missing }) : T.svNone;
+  const mark = ok => ok === true ? '<i class="y">' + CHK + '</i>' : ok === false ? '<i class="n">' + X + '</i>' : '<i class="u" title="' + T.svNull + '">?</i>';
+  const weak = keys.map(k => [k, me.groups[k]]).filter(x => x[1] && x[1].missing).sort((a, b) => b[1].missing - a[1].missing)[0];
+  const open = weak ? weak[0] : (keys.filter(k => th.groups[k] && th.groups[k].missing)[0] || keys[0]);
+  const panel = k => {
+    const a = me.groups[k], b = th.groups[k], c = T.svGroups[k] || {}, vd = !a || !b ? '' : a.missing < b.missing ? 'win' : a.missing > b.missing ? 'lose' : 'tie', bi = {}, ai = {};
+    ((a || {}).items || []).forEach(x => { ai[x.key] = x; }); ((b || {}).items || []).forEach(x => { bi[x.key] = x; });
+    return '<div class="sv__p ' + vd + (k === open ? ' on' : '') + '" data-p="' + k + '" tabindex="0" role="button" aria-expanded="' + (k === open) + '"><div class="sv__ph"><h3>' + (c.n || esc((a || b).name)) + '</h3><p>' + (c.s || '') + '</p>' +
+      (vd ? '<em class="sv__v">' + t(T['sv_' + vd], v) + '</em>' : '') + '<div class="sv__pn">' + (a ? '<span>' + avMe + '<b>' + gap(a) + '</b></span>' : '') + (b ? '<span>' + avTh + '<b>' + gap(b) + '</b></span>' : '') + '</div></div>' +
+      '<div class="sv__pl"><p class="sv__plh">' + (a ? avMe : '') + (b ? avTh : '') + '<span>' + T.svItems + '</span></p><ul>' + ((a || b).items).map(x => { const p = ai[x.key], q = bi[x.key];
+        const tip = [p && p.see ? '<b>' + G.name + '</b>：' + esc(p.see) : '', q && q.see ? '<b>' + esc(S.lead) + '</b>：' + esc(q.see) : ''].filter(Boolean).join('<br><br>');
+        return '<li data-tip="' + esc(tip) + '">' + (a ? mark(p ? p.ok : null) : '') + (b ? mark(q ? q.ok : null) : '') + '<span>' + esc(x.name) + '</span></li>'; }).join('') + '</ul></div></div>';
+  };
+
+  $('#sv').className = 'sv' + (S.hasLead ? '' : ' solo');
+  $('#sv').innerHTML = '<div class="sv__top">' + win(me, 'me') + (S.hasLead ? '<em class="duel__vs" aria-hidden="true">VS</em>' + win(th, 'them') : '') + '</div>' +
+    '<div class="sv__sts" data-io>' + stat(me, 'me', t(T.siteOwn), avMe, S.own, S.hasLead && S.own < S.rival) + (S.hasLead ? stat(th, 'them', t(T.svTheirs, v), avTh, S.rival, false) : '') + '</div>' +
+    (keys.length ? '<div class="sv__cmp"><p class="sv__cmph">' + t(S.hasLead ? T.svCmpH : T.svCmpSolo, v) + '</p><div class="sv__acc">' + keys.map(panel).join('') + '</div></div>' : '');
+
+  /* 一句结论，按这家店的情况写。分数和项数都是后端的原数。后端的备注（比如「这几项判不了」）原样放在最下面 */
+  const good = me.score != null && th.score != null && me.score >= th.score, tk = 'take' + mode + ((mode === 'Zero' || mode === 'Less') && good ? 'Good' : '');
+  const say = t(T[tk], v) + (!me.has || !keys.length ? '' : weak ? t(T.takeWeak, { g: (T.svGroups[weak[0]] || {}).n || esc(weak[1].name), miss: weak[1].missing }) : t(T.takeFull));
+  $('#tSrc').hidden = !say; $('#tSrc').innerHTML = '<span>' + say + '</span><a href="#r-plan" data-goto>' + T.takeGo + '</a>';
+  const notes = th.notes.filter(n => /判不了/.test(n)).map(n => t(T.svNoteTh, v) + esc(n)).concat(me.third ? [t(T.svThird)] : []).concat(S.sample ? [T.svSample] : []);
+  $('#svNote').hidden = !notes.length; $('#svNote').innerHTML = notes.map(n => '<span>' + n + '</span>').join('');
+
 }
-$('#src').addEventListener('mouseover', e => { const el = e.target.closest('[data-k]'), box = $('#src'); if (!el) return; box.classList.add('hot'); $$('[data-k]', box).forEach(x => x.classList.toggle('on', x.dataset.k === el.dataset.k)); });
-$('#src').addEventListener('mouseleave', () => { const box = $('#src'); box.classList.remove('hot'); $$('[data-k]', box).forEach(x => x.classList.remove('on')); });
-$('#sitesFold .fold__b').addEventListener('click', e => { const f = $('#sitesFold'), o = !f.classList.contains('open'); f.classList.toggle('open', o); e.currentTarget.setAttribute('aria-expanded', String(o)); });
+/* 四个方向的牌：鼠标移到哪张，哪张展开（点一下、用键盘选中也行） */
+function svOpen(p){ if (!p || p.classList.contains('on')) return; $$('#sv .sv__p').forEach(x => { const on = x === p; x.classList.toggle('on', on); x.setAttribute('aria-expanded', String(on)); }); }
+['mouseover', 'click', 'focusin'].forEach(ev => $('#sv').addEventListener(ev, e => svOpen(e.target.closest('.sv__p'))));
 
 /* ---------- 04 地图：店和 9 个路口按经纬度落在真实底图上（底图瓦片走 /api/tile） ---------- */
 const Z = 15, TILE = 256;
@@ -351,6 +465,7 @@ function renderMap(){
   const cells = g.cells, xs = cells.map(c => wx(+c.lng)), ys = cells.map(c => wy(+c.lat)), x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
   const V = Math.max(x1 - x0, y1 - y0) * 1.42, left = (x0 + x1) / 2 - V / 2, top = (y0 + y1) / 2 - V / 2, pct = px => (px / V * 100).toFixed(3) + '%';
   const sx = wx(+M.store.lng) - left, sy = wy(+M.store.lat) - top, n = cells.length, top3 = cells.filter(c => c.rank && c.rank <= 3).length;
+  const street = String(M.store.address || '').split(',')[0].trim();   /* 门牌和街名：145 Mulberry St */
   let home = 0, best = 1e9; cells.forEach((c, i) => { const dd = Math.hypot(xs[i] - left - sx, ys[i] - top - sy); if (dd < best){ best = dd; home = i; } });
   const order = cells.map((c, i) => [i, Math.hypot(xs[i] - left - sx, ys[i] - top - sy)]).sort((a, b) => a[1] - b[1]).map(v => v[0]);
   let tiles = '';
@@ -358,16 +473,22 @@ function renderMap(){
     tiles += '<img class="tl" alt="" src="/api/tile?z=' + Z + '&x=' + tx + '&y=' + ty + '" style="left:' + pct(tx * TILE - left) + ';top:' + pct(ty * TILE - top) + ';width:' + pct(TILE + 0.6) + '">';
   m.style.setProperty('--sx', pct(sx)); m.style.setProperty('--sy', pct(sy));
   m.innerHTML = tiles + '<span class="rp-scan" style="left:' + pct(sx) + ';top:' + pct(sy) + '"></span>' +
-    cells.map((c, i) => '<button type="button" class="rp-pt ' + (!c.rank ? '' : c.rank <= 3 ? 't' : c.rank <= 10 ? 'm' : '') + (i === home ? ' sel' : '') + '" data-c="' + i + '" style="left:' + pct(xs[i] - left) + ';top:' + pct(ys[i] - top) + ';--i:' + order.indexOf(i) + '" aria-label="路口 ' + (i + 1) + (c.rank ? '，你排第 ' + c.rank : '，没搜到你') + '">' + (c.rank || '–') + '</button>').join('') +
-    '<span class="rp-home" style="left:' + pct(sx) + ';top:' + pct(sy) + '">' + T.homeTag + '</span><span class="rp-credit">底图 © OpenStreetMap · CARTO</span>';
+    cells.map((c, i) => '<button type="button" class="rp-pt ' + (!c.rank ? '' : c.rank <= 3 ? 't' : c.rank <= 10 ? 'm' : '') + (i === home ? ' sel' : '') + '" data-c="' + i + '" style="left:' + pct(xs[i] - left) + ';top:' + pct(ys[i] - top) + ';--i:' + order.indexOf(i) + '" aria-label="' + (c.rank ? t(T.cellAria, { i: i + 1, rank: c.rank }) : t(T.cellAriaOut, { i: i + 1 })) + '">' + (c.rank || '–') + '</button>').join('') +
+    '<span class="rp-home' + (sy / V > .72 ? ' up' : '') + '" style="left:' + pct(sx) + ';top:' + pct(sy) + '"><b>' + t(T.homeTag) + '</b>' + (street ? '<small>' + PIN + esc(street) + '</small>' : '') + '</span><span class="rp-credit">底图 © OpenStreetMap · CARTO</span>';
   mapCell = (i, anim) => {
     const c = cells[i], el = $('#rcell');
-    const body = '<p>' + t(i === home ? T.cellHome : T.cell, { i: i + 1 }) + '</p><h3>' + (c.rank ? t(T.cellRank, { rank: c.rank, c: c.rank <= 3 ? '' : 'no' }) : T.cellOut) + '</h3><ol>' + (c.top || []).slice(0, 3).map((nm, k) => '<li class="' + (c.rank === k + 1 ? 'me' : '') + '"><span>' + (k + 1) + '</span><b>' + esc(nm) + '</b></li>').join('') + '</ol>';
+    const body = '<p>' + t(i === home ? T.cellHome : T.cell, { i: i + 1 }) + '</p><h3>' + (c.rank ? t(T.cellRank, { rank: c.rank, c: c.rank <= 3 ? '' : 'no' }) : t(T.cellOut)) + '</h3><ol>' + (c.top || []).slice(0, 3).map((nm, k) => '<li class="' + (c.rank === k + 1 ? 'me' : '') + '"><span>' + (k + 1) + '</span><b>' + esc(nm) + '</b></li>').join('') + '</ol>';
     if (!anim){ el.innerHTML = body; return; }
     el.classList.add('swap'); setTimeout(() => { el.innerHTML = body; el.classList.remove('swap'); }, 200);
   };
   mapCell(home, false); m.classList.remove('ready');
-  tySet($('#hMap'), top3 === n ? t(T.hMapAll, { n }) : t(T.hMapSome, { n, out: n - top3 })); $('#lMap').textContent = t(T.lMap, { n, kw: g.keyword || '' });
+  tySet($('#hMap'), top3 === n ? t(T.hMapAll, { n }) : t(T.hMapSome, { n, out: n - top3 })); /* 排第一次数最多的是谁：自己最多就说自己，否则写出那家店的名字 */
+  const firsts = {}; cells.forEach(c => { if (c.rank !== 1 && c.top && c.top[0]) firsts[c.top[0]] = (firsts[c.top[0]] || 0) + 1; });
+  const lead = Object.keys(firsts).sort((a, b) => firsts[b] - firsts[a])[0], mine = cells.filter(c => c.rank === 1).length;
+  $('#lMap').innerHTML = t(T.lMap, { n, kw: esc(g.keyword || '') }) + (mine && mine >= (firsts[lead] || 0) ? t(T.lMapMine, { k: mine }) : lead && firsts[lead] > 1 ? t(T.lMapLead, { lead: esc(shortName(lead)), k: firsts[lead] }) : '');
+  /* 地图旁边的店卡：照片、全名、地址，能点去 Google 地图核对 */
+  const pic = M.store.image || M.photos[0], sc = $('#rstore');
+  sc.innerHTML = (pic ? '<img src="' + esc(pic) + '" alt="">' : '') + '<div><b>' + esc(M.store.name) + '</b><span>' + PIN + esc(M.store.address || '') + '</span></div>' + (M.store.maps_url ? '<a href="' + esc(M.store.maps_url) + '" target="_blank" rel="noopener"><img class="pi" src="' + ic('google') + '" alt="">' + T.mapOpen + GO + '</a>' : '');
 }
 function mapPick(e){ const b = e.target.closest('.rp-pt'); if (!b || b.classList.contains('sel')) return; $$('#rmap .rp-pt').forEach(x => x.classList.toggle('sel', x === b)); mapCell(+b.dataset.c, true); }
 $('#rmap').addEventListener('click', mapPick); $('#rmap').addEventListener('mouseover', mapPick);
@@ -375,15 +496,25 @@ $('#rmap').addEventListener('mouseenter', () => $('#rmap').classList.add('ready'
 
 /* ---------- 05 平台 ---------- */
 function chips(f, anim){
-  const c = $('#chips'), html = M.pf.filter(p => p.cat === f).map((p, i) => '<div class="rp-chip ' + f + '" style="--i:' + i + '"><img class="pi" src="' + pfIcon(p.key) + '" alt="" onerror="this.style.visibility=\'hidden\'"><div><b>' + esc(p.name) + '</b><span>' + (f === 'x' ? (M.rivalName ? T.chipX : '没有你') : f === 'y' ? T.chipY : T.chipZ) + '</span></div></div>').join('');
+  /* 按类型分行：左边是类型名，右边是这一类的平台。每个平台的类型是后台给的 sub（点评网站、美食媒体、外卖平台……），
+     copy.js 的 pfGroups 把它们归成六类。归不进去的，用后台的 class 当类名。
+     AI 读过的排前面，卡片右上角标「AI 读了 N 次」 */
+  const c = $('#chips'), list = M.pf.filter(p => p.cat === f), solo = !M.rivalName, order = T.pfGroups.map(g => g.n);
+  const gOf = p => { const g = T.pfGroups.filter(x => x.subs.indexOf(p.sub) >= 0)[0]; return g ? g.n : (p.cls || T.pfOther); };
+  list.forEach(p => { if (order.indexOf(gOf(p)) < 0) order.push(gOf(p)); });
+  const one = (p, i) => { const st = t((T.chipSt[p.kind] || T.chipSt.page)[f === 'x' && solo ? 'xSolo' : f]);
+    return '<div class="rp-chip ' + f + '" style="--i:' + i + '"' + (p.ai ? ' data-tip="' + esc(t(T.chipTip, { site: esc(p.name), n: p.ai }) + st + '。') + '"' : '') + '><img class="pi" src="' + pfIcon(p.key) + '" alt="" onerror="this.style.visibility=\'hidden\'"><div><b>' + esc(p.name) + '</b><span>' + st + '</span></div>' + (p.ai ? '<em class="ai">' + t(T.chipAi, { n: p.ai }) + '</em>' : '') + '</div>'; };
+  let n = 0;
+  const html = order.map(k => { const xs = list.filter(p => gOf(p) === k).sort((a, b) => b.ai - a.ai); return !xs.length ? '' :
+    '<div class="rp-cg"><p class="rp-cgh"><b>' + esc(k) + '</b><span>' + t(T.pfClassN, { n: xs.length }) + '</span></p><div class="rp-chips__g">' + xs.map(p => one(p, n++)).join('') + '</div></div>'; }).join('');
   if (!anim){ c.innerHTML = html; return; }
   c.classList.add('swap'); setTimeout(() => { c.innerHTML = html; c.classList.remove('swap'); }, RM ? 0 : 200);
 }
 function renderPf(){
   const N = M.pfN, first = N.x ? 'x' : 'y', con = M.dim.consistency;
-  tySet($('#hPf'), N.x && M.rivalName ? t(T.hPfMiss, { x: N.x }) : T.hPfOk); $('#lPf').textContent = M.rivalName ? t(T.lPf, { n: M.pf.length, y: N.y, x: N.x, z: N.z }) + t(T.lPfRival, { rival: M.rivalName }) : t(T.lPfSolo, { n: M.pf.length, y: N.y, x: N.x });
-  $('#ratio').innerHTML = ['y', 'x', 'z'].filter(k => N[k]).map(k => '<i class="' + k + '" style="flex:' + N[k] + '"></i>').join(''); $('#ratio').setAttribute('data-skb', '');
-  $('#pfseg').innerHTML = '<span class="thumb"></span>' + [['x', M.rivalName ? T.pfX : T.pfXSolo], ['y', T.pfY], ['z', T.pfZ]].filter(k => N[k[0]]).map(k => '<button type="button" data-f="' + k[0] + '" aria-pressed="' + (k[0] === first) + '">' + k[1] + ' ' + N[k[0]] + '</button>').join('');
+  tySet($('#hPf'), N.x && M.rivalName ? t(T.hPfMiss, { x: N.x }) : t(T.hPfOk)); $('#lPf').innerHTML = t(T.lPf, { n: M.pf.length }) + (M.pfRead.page || M.pfRead.mention ? t(T.lPfRead, { a: nf(M.pfRead.page), b: nf(M.pfRead.mention) }) : '') + (N.x ? T.lPfDo : '') + (M.rivalName ? t(T.lPfRival) : '');
+  /* 一根能点的条：一段一个按钮，宽度按个数。绿 = 有这家店，红 = 那家店有、这家没有，空心 = 两家都没有。点哪一段，下面就只看哪一种 */
+  $('#pfseg').innerHTML = [['y', t(T.pfY)], ['x', t(M.rivalName ? T.pfX : T.pfXSolo)], ['z', T.pfZ]].filter(k => N[k[0]]).map((k, i) => '<button type="button" class="' + k[0] + '" data-f="' + k[0] + '" aria-pressed="' + (k[0] === first) + '" style="flex-grow:' + N[k[0]] + ';--i:' + i + '"><span>' + k[1] + '</span><b>' + N[k[0]] + '</b></button>').join('');
   chips(first, false);
   /* 资料核对。每个平台有 phone_ok / addr_ok（以后还可以有 hours_ok）：true = 和 Google 一样，false = 不一样，没有 = 没法核对 */
   const FIELDS = [['phone_ok', T.napPhone, phoneFmt(M.store.phone)], ['addr_ok', T.napAddr, M.store.address], ['hours_ok', T.napHours, '']].filter(f => M.nap.some(r => r[f[0]] != null));
@@ -409,22 +540,11 @@ function renderPf(){
 }
 $('#pfseg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; segSet($('#pfseg'), b.dataset.f, 'f'); chips(b.dataset.f, true); });
 
-/* ---------- 06 口碑 ---------- */
-function renderRep(){
-  const me = { name: T.you, rating: M.store.rating, reviews: M.store.review_count || 0, me: 1 }, rv = M.repRivals, sec = $('#r-rep'); sec.hidden = !rv.length || !me.rating; if (sec.hidden) return;
-  const byR = [me].concat(rv).sort((a, b) => b.rating - a.rating || (b.me || 0) - (a.me || 0)), topR = byR[0].rating, big = rv.slice().sort((a, b) => b.reviews - a.reviews)[0], maxN = Math.max(me.reviews, big.reviews), med = rv.map(r => r.reviews).sort((a, b) => a - b)[Math.floor(rv.length / 2)], x = big.reviews / (me.reviews || 1);
-  /* 评分比对手的中间水平低 0.1 分以上时，不能写「你都不输」（2026-12-02 Casa Mono：4.3 分，对手一般 4.5） */
-  const medR = rv.map(r => r.rating).filter(Boolean).sort((a, b) => a - b)[Math.floor(rv.filter(r => r.rating).length / 2)], lowR = medR != null && me.rating <= medR - 0.1, fewN = me.reviews < med;
-  tySet($('#hRep'), lowR && fewN ? T.hRepBoth : lowR ? T.hRepLow : fewN ? T.hRepFew : T.hRepOk); $('#lRep').textContent = T.lRep;
-  $('#rep').innerHTML = '<div class="rep__l"><h3>' + T.repStars + '</h3><ul class="rep__stars">' + byR.map(r => '<li class="' + (r.me ? 'me' : '') + '"><span' + (r.me && r.rating >= topR ? ' data-tag="' + T.repTop + '"' : '') + '>' + esc(r.name) + '</span><span class="stars" style="--v:' + (r.rating / 5 * 100).toFixed(1) + '%"><i>★★★★★</i><i>★★★★★</i></span><b>' + r.rating.toFixed(1) + '</b></li>').join('') + '</ul></div>' +
-    '<div class="rep__r"><h3>' + T.repCount + '</h3><div class="rep__cols" data-skb data-io>' + [me].concat(rv).sort((a, b) => a.reviews - b.reviews).map((r, i) => '<div class="col' + (r.me ? ' me' : '') + '" style="--h:' + Math.max(10, Math.round(r.reviews / maxN * 230)) + 'px;--i:' + i + '"><b data-to="' + r.reviews + '">0</b><i></i><span>' + esc(r.name) + '</span></div>').join('') + '</div><p class="rep__say rise d2">' + (x >= 1.5 ? t(T.repTimes, { x: x >= 10 ? Math.round(x) : String(Math.round(x * 10) / 10) }) : T.repLead) + '</p>' + (M.repSim ? '<p class="note">' + T.repSim + '</p>' : '') + '</div>';
-}
-
 /* ---------- 07 总结和下一步 ---------- */
 let proj = 0;
 function renderSum(){
   const row = (x, i) => '<a href="#' + x.to + '" data-goto style="--i:' + i + '"><span><b>' + esc(x.title) + '</b><small>' + esc(x.line) + '</small></span>' + ARR + '</a>', bad = M.bad.slice(0, 4);
-  tySet($('#hSum'), bad.length ? t(T.hSum, { g: M.good.length, bad: bad.slice(0, 3).map(x => T['short'][x.key] || x.title).join('、') }) : T.hSumAllGood);
+  tySet($('#hSum'), bad.length ? t(T.hSum, { g: M.good.length, bad: bad.slice(0, 3).map(x => T['short'][x.key] || x.title).join('、') }) : t(T.hSumAllGood));
   $('#sum').innerHTML = '<div class="rp-sumc"><h3><i>' + CHK + '</i>' + T.sumGood + '<span>' + t(T.sumN, { n: M.good.length }) + '</span></h3>' + M.good.map(row).join('') + '</div><div class="rp-sumc bad"><h3><i>' + BANG + '</i>' + T.sumBad + '<span>' + T.sumOrder + '</span></h3>' + (bad.length ? bad.map(row).join('') : '<p class="none">' + T.sumNone + '</p>') + '</div>';
   /* 行动计划 */
   const gain = M.actions.reduce((a, x) => a + x.gain, 0);
@@ -486,112 +606,50 @@ function toast(msg){
   el.textContent = msg; el.classList.add('on'); clearTimeout(el._h); el._h = setTimeout(() => el.classList.remove('on'), 2400);
 }
 
-/* ---------- 加载：骨架照着真实排版画（每行字一条、每张卡一块），所以加载中和加载完是同一个结构 ---------- */
+/* ---------- 加载 ----------
+   加载过场是单独一个文件：static/loading.js（一屏一件事，放的都是这家店自己的东西）。
+   这里只管读后台、把读到的喂给它，见下面「查一家店」那一段。以前那套灰色骨架已经拿掉了。 */
 let loadTok = 0;
-const setP = p => prog.firstElementChild.style.setProperty('--p', p);
-const ldUnits = k => $$(k ? '[data-ld="' + k + '"]' : '[data-ld]', rpEl).filter(u => !u.hidden);
-const TEXTY = /^(P|H1|H2|H3|H4|SPAN|SMALL|B|EM|STRONG|A|LABEL|TD|TH|BLOCKQUOTE|FIGCAPTION)$/;
-function skBuild(u){
-  const old = u.querySelector(':scope>.ld-sk'); if (old) old.remove();
-  const R = u.getBoundingClientRect(); if (R.width < 2 || R.height < 2) return;
-  let h = '';
-  const add = (l, tp, w, hh, rad) => { if (w >= 4 && hh >= 4) h += '<i class="sk" style="left:' + (l - R.left).toFixed(1) + 'px;top:' + (tp - R.top).toFixed(1) + 'px;width:' + w.toFixed(1) + 'px;height:' + hh.toFixed(1) + 'px;border-radius:' + rad + '"></i>'; };
-  const block = (cs, r) => add(r.left, r.top, r.width, r.height, parseFloat(cs.borderTopLeftRadius) >= 4 ? cs.borderTopLeftRadius : (Math.min(r.width, r.height) < 28 ? '6px' : '12px'));
-  const lines = (el, direct) => {   /* 一行字 = 一条 */
-    const box = el.getBoundingClientRect(), rg = document.createRange(), rs = [];
-    const nodes = direct ? [...el.childNodes].filter(n => n.nodeType === 3) : (() => { const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), a = []; let n; while ((n = w.nextNode())) a.push(n); return a; })();
-    nodes.forEach(n => { if (!n.nodeValue.trim()) return; rg.selectNodeContents(n); [...rg.getClientRects()].forEach(r => { const l = Math.max(r.left, box.left, R.left), rt = Math.min(r.right, box.right, R.right); if (rt - l > 1 && r.height > 1) rs.push({ l, r: rt, t: r.top, b: r.bottom }); }); });
-    rs.sort((a, b) => a.t - b.t || a.l - b.l);
-    const out = [];
-    rs.forEach(r => { const cy = (r.t + r.b) / 2, o = out.find(o => Math.abs(o.cy - cy) < (o.b - o.t) * .45 && r.l - o.r < 28 && r.l >= o.l - 2); if (o){ o.r = Math.max(o.r, r.r); o.t = Math.min(o.t, r.t); o.b = Math.max(o.b, r.b); } else out.push({ l: r.l, r: r.r, t: r.t, b: r.b, cy }); });
-    out.forEach(o => { const bh = Math.max(8, Math.min((o.b - o.t) * .52, 44)); add(o.l, o.cy - bh / 2, o.r - o.l, bh, Math.min(8, bh / 2) + 'px'); });
-  };
-  const boxed = cs => (cs.backgroundColor !== 'rgba(0, 0, 0, 0)' && cs.backgroundColor !== 'transparent' && !/\/ 0\)$/.test(cs.backgroundColor)) || cs.backgroundImage !== 'none' || cs.boxShadow !== 'none';
-  const walk = (el, depth) => {
-    for (const c of el.children){
-      if (c.classList.contains('ld-sk') || c.hidden) continue;
-      const r = c.getBoundingClientRect(), m = c.dataset ? c.dataset.skb : undefined; if (m == null && (r.width < 2 || r.height < 2)) continue;
-      const cs = getComputedStyle(c);
-      if (m === 'text') lines(c);
-      else if (m != null) block(cs, r);
-      else if (c instanceof SVGElement){ if (r.width >= 28) block(cs, r); }
-      else if (TEXTY.test(c.tagName) && !(c.tagName === 'A' && c.classList.contains('btn'))) lines(c);
-      else if (boxed(cs)) block(cs, r);
-      else if (!c.children.length){ if (c.textContent.trim()) lines(c); else block(cs, r); }
-      else if (depth < 5){ lines(c, true); walk(c, depth + 1); }
-      else block(cs, r);
-    }
-  };
-  const self = u.dataset.skb;
-  if (self === 'text') lines(u); else if (self != null) add(R.left, R.top, R.width, R.height, 'inherit'); else walk(u, 1);
-  const ov = document.createElement('span'); ov.className = 'ld-sk'; ov.setAttribute('aria-hidden', 'true'); ov.innerHTML = h; u.appendChild(ov);
-}
-function ldPrep(){
-  ldUnits().forEach(u => { u.classList.remove('ld-go', 'in'); if (rio) rio.unobserve(u); u.classList.add('is-wait'); });
-  ldUnits().forEach(skBuild);
-  rLinks.forEach(a => a.classList.remove('run', 'ok'));
-  rpEl.classList.add('ld-run', 'waving'); document.body.classList.add('ld-run-top'); setWave(rpEl);
-}
-function ldOpen(u, now){
-  if (!u.classList.contains('is-wait')) return;
-  u.classList.remove('is-wait'); const ov = u.querySelector(':scope>.ld-sk');
-  if (now){ if (ov) ov.remove(); }
-  else { u.classList.add('ld-go'); setTimeout(() => u.classList.remove('ld-go'), 1100); if (ov){ ov.classList.add('off'); setTimeout(() => ov.remove(), 500); } }
-  if (u.classList.contains('scn')){ const a = rLinks[RS.indexOf(u)]; if (a){ a.classList.remove('run'); a.classList.add('ok'); } if (rio) rio.observe(u); else sceneIn(u); }
-}
-function ldShow(k, tok){ ldUnits(k).forEach((u, j) => setTimeout(() => { if (tok === loadTok) ldOpen(u); }, RM ? 0 : j * 140)); }
-function ldRun(k){ ldUnits(k).forEach(u => { const a = rLinks[RS.indexOf(u)]; if (a) a.classList.add('run'); }); }
-function ldClear(){ $$('.scn', rpEl).forEach(s => { s.classList.remove('in'); if (rio) rio.unobserve(s); }); ldUnits().forEach(u => { u.classList.add('is-wait'); ldOpen(u, true); }); rLinks.forEach(a => a.classList.remove('run', 'ok')); rpEl.classList.remove('ld-run', 'waving'); document.body.classList.remove('ld-run-top'); }
-function kSet(a, b){ const k = $('#rK'), w = $('#rWhen'); k.textContent = a; if (w.textContent !== b){ w.textContent = b; w.classList.remove('kin'); void w.offsetWidth; w.classList.add('kin'); } }
-/* 演示版的数据一次就读全了，所以这里按固定的节奏一屏一屏亮出来。
-   正式版数据是陆续回来的：哪一块到了，就调一次 ldShow('<那一块>')，其余不用改。 */
-async function runLoad(){
-  const tok = ++loadTok, alive = () => tok === loadTok, K = RM ? .15 : 1;
-  ldPrep(); kSet(T.kLoading, T.phaseFind);
-  prog.hidden = false; prog.classList.remove('done'); setP(.04);
-  await sleep(900 * K); if (!alive()) return;
-  ldShow('store', tok); ldShow('photo', tok); setP(.14);
-  ['rev', 'pf', 'map', 'ai', 'score'].forEach(ldRun); kSet(T.kLoading, T.phaseWork);
-  let got = 0; const N = M.asked || 1, step = Math.max(1, Math.round(N / 14));
-  const tick = setInterval(() => { if (!alive()) return clearInterval(tick); got = Math.min(N, got + step + Math.floor(Math.random() * step)); kSet(T.kLoading, t(T.phaseGot, { n: got })); setP(.18 + got / N * .72); if (got >= N) clearInterval(tick); }, 330 * K);
-  await sleep(1100 * K); if (!alive()) return; ldShow('rev', tok);
-  await sleep(1200 * K); if (!alive()) return; ldShow('pf', tok);
-  await sleep(1100 * K); if (!alive()) return; ldShow('map', tok);
-  await new Promise(r => { const w = () => (!alive() || got >= N) ? r() : setTimeout(w, 120); w(); }); if (!alive()) return;
-  ldShow('ai', tok); kSet(T.kLoading, T.phaseScore);
-  await sleep(1000 * K); if (!alive()) return; ldShow('score', tok);
-  await sleep(900 * K); if (!alive()) return;
-  setP(1); prog.classList.add('done'); rpEl.classList.remove('ld-run', 'waving'); document.body.classList.remove('ld-run-top'); kSet(T.kReport, dateZh(M.date)); rCur = -1; rSpy(); toast(T.ready);
-}
+function kSet(a, b){ const k = $('#rK'), w = $('#rWhen'); k.innerHTML = a; if (w.textContent !== b){ w.textContent = b; w.classList.remove('kin'); void w.offsetWidth; w.classList.add('kin'); } }
 
 /* ---------- 打开一份报告 ---------- */
+/* 写在 index.html 里的固定文字（带 data-fx 的）换成带店名的；抬头变成「GEO Check for 店名」；页脚写上这份报告是怎么来的 */
+const HOME_TITLE = document.title;
+function fixText(){
+  $$('[data-fx]').forEach(el => { el.innerHTML = t(T.fix[el.dataset.fx]); });
+  document.title = plain(t(T.docTitle));
+  /* 抬头的小图：后台给了 store.icon 或 store.logo 就用，没有就用店的照片 */
+  const pic = M.store.icon || M.store.logo || M.store.image || M.photos[0], im = $('#brandPic');
+  $('#brandName').textContent = M.name; im.hidden = !pic; if (pic) im.src = pic; $('#brandFor').hidden = false;
+  const cells = ((M.grid || {}).cells || []).length, dt = dateZh(M.date);
+  $('#footR').innerHTML = t(cells ? T.footR : T.footRNoMap, { date: dt ? dt + '，' : '', asked: M.asked, pf: M.pf.length, cells });
+}
+/* 大标题尽量排成一行：先按一行排，放不下就把字缩小一点；缩到 62% 还放不下，才允许换行 */
+function hFit(h){
+  if (!h || !h.offsetParent) return; h.style.fontSize = ''; h.classList.add('one');
+  const box = h.parentElement.clientWidth, w = h.scrollWidth; if (w <= box) return;
+  const base = parseFloat(getComputedStyle(h).fontSize), k = box / w;
+  if (k >= .62){ let fs = Math.floor(base * k * 10) / 10; h.style.fontSize = fs + 'px'; for (let i = 0; i < 6 && h.scrollWidth > box; i++){ fs = Math.floor(fs * .985 * 10) / 10; h.style.fontSize = fs + 'px'; } } else { h.classList.remove('one'); h.style.fontSize = Math.round(base * .78) + 'px'; }
+}
+const hFitAll = () => $$('.scn h2.ty', rpEl).forEach(hFit);
 function renderAll(d){
-  M = build(d);
-  renderCover(); renderScore(); renderQA(); renderSrc(); renderMap(); renderPf(); renderRep(); renderSum();
+  M = build(d); fixText();
+  renderCover(); renderScore(); renderQA(); renderSrc(); renderMap(); renderPf(); renderSum(); hFitAll();
   const ps = $('#pfseg [aria-pressed="true"]'); if (ps) segSet($('#pfseg'), ps.dataset.f, 'f');
 }
-function showReport(d, loading){
-  renderAll(d); window.scrollTo(0, 0); rCur = -1; tyRun($('#rName')); cvFit();
-  if (loading) runLoad(); else { loadTok++; prog.hidden = true; ldClear(); $$('.scn', rpEl).forEach(s => { if (rio) rio.observe(s); else sceneIn(s); }); kSet(T.kReport, dateZh(M.date)); }
-  requestAnimationFrame(rSpy);
+function showReport(d){
+  renderAll(d); window.scrollTo(0, 0); rCur = -1; tyRun($('#rName')); cvFit(); loadTok++; prog.hidden = true;
+  $$('.scn', rpEl).forEach(s => { s.classList.remove('in'); if (rio){ rio.unobserve(s); rio.observe(s); } else sceneIn(s); });
+  kSet(t(T.kReport), whenTxt()); requestAnimationFrame(rSpy);
 }
-
-/* 第一版（约 1 分钟）交出来以后，后面还在接着问（d.fill.running）：每 8 秒读一次，顶部小字写「已问 n / 总数」；
-   问满了，用完整的数据把各屏重画一遍（停在原来的位置），弹一句提示。换了店或回了首页就停。 */
-async function follow(key, d){
-  const tok = openTok;
-  while (d && d.fill && d.fill.running){
-    if (!rpEl.classList.contains('ld-run')) kSet(T.kReport, t(T.fillRun, { n: d.fill.asked || 0, total: d.fill.target }));
-    await sleep(8000); if (tok !== openTok || KEY !== key) return;
-    const n = await api('/api/result?key=' + encodeURIComponent(key)).catch(() => null);
-    if (tok !== openTok || KEY !== key) return;
-    if (n && n.status === 'done' && n.store) d = n;
-  }
-  if (!d || !d.store || rpEl.classList.contains('ld-run')){ if (d && d.store) setTimeout(() => { if (tok === openTok && KEY === key) follow(key, d); }, 2000); return; }
-  d.key = d.key || key; d.asked_on = d.asked_on || String(d.updated_at || '').slice(0, 10);
-  const y = scrollY, seen = $$('.scn.in', rpEl);
-  renderAll(d); cvFit(); seen.forEach(s => { s.classList.remove('in'); sceneIn(s); }); window.scrollTo(0, y);
-  kSet(T.kReport, dateZh(M.date)); toast(t(T.fillDone, { total: M.asked }));
+/* 顶部小字：还在接着问时写「已问 n / 总数」，问完了写日期（2026-12-03 Fyno 加） */
+function whenTxt(){ const F = M.fill; return F && F.running ? t(T.fillRun, { n: F.asked || 0, total: F.target }) : dateZh(M.date); }
+/* 进了报告以后后台还在接着问（fill.running），次数会从几十涨到两百左右。数涨了就把报告重新画一遍：
+   已经看过的屏直接摆成放完的样子，不重播动画，也不动老板现在滚到的位置 */
+function refresh(d){
+  const y = scrollY; renderAll(d);
+  $$('.scn.in', rpEl).forEach(s => { $$('.ty', s).forEach(h => (h._c || []).forEach(c => c.classList.add('on'))); $$('[data-io]', s).forEach(blockIn); countIn(s); });
+  ($('#rName')._c || []).forEach(c => c.classList.add('on')); kSet(t(T.kReport), whenTxt()); window.scrollTo(0, y); rCur = -1; rSpy();
 }
 
 /* ---------- 照片：点一下放大，左右键翻 ---------- */
@@ -639,85 +697,115 @@ document.addEventListener('click', e => { const a = e.target.closest('[data-jump
 
 function setHash(h){ try { history.replaceState(null, '', h || (location.pathname + location.search)); } catch (e) {} }
 /* 打开一家店的报告时「新加一页」历史记录（不是改写当前这页）：这样浏览器的返回键、手机的返回手势会回到我们的首页，而不是离开网站。
-   直接从分享链接（/#k=店）进来的：先在底下垫一页首页，返回同样回首页。2026-11-30 修：以前全用 replaceState，报告页按返回直接回到 Google。 */
+   直接从分享链接（/#k=店）进来的：先在底下垫一页首页，返回同样回首页。（2026-11-30 的修补，原样并进来） */
 function pushHash(h){ try { if (location.hash !== h) history.pushState({ geo: 1 }, '', h); } catch (e) { setHash(h); } }
 function homeUnder(){ try { if (/[#&]k=/.test(location.hash) && !(history.state && history.state.geo)){ const h = location.hash; history.replaceState({ geo: 0 }, '', location.pathname + location.search); history.pushState({ geo: 1 }, '', h); } } catch (e) {} }
-function backHome(){ if (history.state && history.state.geo === 1) history.back(); else goHome(); }  /* 上一页就是我们的首页：退回去（不堆历史）；否则直接回首页 */
+function backHome(){ if (history.state && history.state.geo === 1) history.back(); else goHome(); }   /* 上一页就是我们的首页：退回去（不堆历史）；否则直接回首页 */
 function go(v){
   view = v; $('#v-home').hidden = v !== 'home'; $('#v-report').hidden = v === 'home'; document.body.classList.toggle('is-report', v === 'report');
   const sec = $(v === 'home' ? '#v-home' : '#v-report'); sec.classList.remove('view'); void sec.offsetWidth; sec.classList.add('view');
   window.scrollTo(0, 0);
 }
-function goHome(){ loadTok++; openTok++; KEY = ''; prog.hidden = true; document.body.classList.remove('ld-run-top'); const hv = $('#v-home'); hv.classList.add('intro'); setTimeout(() => hv.classList.remove('intro'), 2400);   /* 首屏的字依次升上来，只在进首页时放一次 */ go('home'); setHash(''); showCard(0); arm(); chatLoop(); requestAnimationFrame(lightAll); }
-/* 读一家店的结果。后台还在跑（status 不是 done）就每 1.5 秒再读一次 */
+function goHome(){ loadTok++; openTok++; KEY = ''; LD.close(); $('#brandFor').hidden = true; document.title = HOME_TITLE; prog.hidden = true; const hv = $('#v-home'); hv.classList.add('intro'); setTimeout(() => hv.classList.remove('intro'), 2400);   /* 首屏的字依次升上来，只在进首页时放一次 */ go('home'); setHash(''); showCard(0); arm(); chatLoop(); requestAnimationFrame(lightAll); }
+
+/* ---------- 查一家店：马上进过场，数据到一块放一块 ----------
+   流程：POST /api/check 拿到查询编号（key）→ 每 1.5 秒 GET /api/result?key= 读一次 → 读到什么就喂给过场（LD.update）
+   → status 变成 done（第一版好了）→ 过场收尾（LD.done）→ 进报告 → 后台还在接着问就每 4 秒再读，数涨了重画（refresh）。
+   后台回 status = choose：这个网址下面有好几家分店，让老板点一家，带上 pick 再提交一次。
+   网址加 ?static：不放过场，直接进报告。网址加 ?sim：本机的结果是一次就读全的，用它假装「一块一块到」，方便看过场的节奏（?sim=4 是 4 倍速）。 */
+const LD = window.GEO_LOAD, SIM = (() => { const m = /[?&]sim(?:=([\d.]+))?(?:&|$)/.exec(location.search); return m ? Math.max(.25, +(m[1] || 1)) : 0; })();
 let openTok = 0;
-async function openKey(key, loading){
-  /* 等的这一分钟里要读几十次，网络偶尔断一下不能前功尽弃：一次读不到就隔 1.5 秒再读，连着 5 次都读不到才算失败（2026-12-03） */
-  const read = async () => { for (let i = 0; ; i++){ try { return await api('/api/result?key=' + encodeURIComponent(key)); } catch (e) { if (i >= 4) throw e; await sleep(1500); } } };
-  const tok = ++openTok; let d = await read();
-  while (d && !d.error && d.status && !/^(done|error|not_found|choose)$/.test(d.status)){ await sleep(1500); if (tok !== openTok) return; d = await read(); }
-  if (tok !== openTok) return;
-  if (d && !d.error && d.status === 'choose' && (d.candidates || []).some(c => c.place_id)) throw { choose: d };   /* 多家分店，或者把握低：让老板自己点（showPick） */
-  if (!d || d.error || d.status !== 'done' || !d.store) throw { error: T.notFound };
+const prep = (d, key) => {
   d.key = d.key || key; d.asked_on = d.asked_on || String(d.updated_at || '').slice(0, 10);
   if (/[?&]demo=bad\b/.test(location.search)){ const rs = (((d.platforms || {}).rows) || []).filter(r => !r.base); const a = rs.filter(r => r.phone_ok === true)[0], b = rs.filter(r => r.addr_ok === true && r !== a)[0]; if (a) a.phone_ok = false; if (b) b.addr_ok = false; d._demoBad = true; }
-  stopChat(); clearInterval(timer); KEY = key; go('report'); pushHash('#k=' + encodeURIComponent(key)); showReport(d, loading && !STATIC);
-  if (d.fill && d.fill.running && !STATIC) follow(key, d);
+  return d;
+};
+/* 给过场用的数据。仓里两份旧结果没有官网体检，过场「看官网」那一步就用示例那一份（和报告第 3 屏一样）；新后台的结果里本来就有，不会走到这里 */
+const forLoad = (d, key) => { const SS = (window.SAMPLE_SITE_CHECK || {})[key]; return !d || d.site_check || !SS ? d : Object.assign({}, d, { site_check: SS.site_check }); };
+/* ?sim：按说明里量过的时间（店 5 秒、官网 7 秒、评价 21 秒、路口 28 秒、平台 30 秒、AI 回答 32 秒起、第一版 60 秒），从完整的结果里一点一点放出来 */
+function simAt(full, sec){
+  if (sec >= 60) return full;
+  const p = { key: full.key, status: 'running', input_url: full.input_url };
+  if (sec >= 5) p.store = full.store;
+  if (sec >= 7 && full.site_check) p.site_check = full.site_check;
+  if (sec >= 21){ p.portrait = full.portrait; p.questions = (full.questions || []).map(q => Object.assign({}, q, { engines: {} })); }
+  if (sec >= 28) p.grid = full.grid;
+  if (sec >= 30) p.platforms = full.platforms;
+  if (sec >= 32){ const f = Math.min(1, (sec - 32) / 26); let n = 0; p.questions = (full.questions || []).map(q => { const e = {}; Object.keys(q.engines || {}).forEach(k => { e[k] = q.engines[k].slice(0, Math.ceil(q.engines[k].length * f)); n += e[k].filter(r => r.status === 'ok').length; }); return Object.assign({}, q, { engines: e }); }); p.overall = { asked: n }; }
+  return p;
 }
+const onMap = cs => (cs || []).filter(c => c.place_id);
+function fail(msg, soft){ LD.close(); if (view !== 'home') goHome(); hintErr(msg); if (soft){ $('#hint').className = 'hint'; input.focus(); } }   /* soft：老板点了「不是这家」，不是出错 */
+function enter(key, d){ stopChat(); clearInterval(timer); KEY = key; go('report'); pushHash('#k=' + encodeURIComponent(key)); showReport(d); }
+async function watch(key, tok, o){
+  const get = () => api('/api/result?key=' + encodeURIComponent(key)).catch(() => null);
+  let d = await get(), miss = 0; const sim = SIM && o.loading && d && d.status === 'done' ? { full: forLoad(d, key), t0: performance.now() } : null;
+  for (;;){
+    if (tok !== openTok) return;
+    const cur = sim ? simAt(sim.full, (performance.now() - sim.t0) / 1000 * SIM) : d;
+    if (!cur){ if (++miss > 4) return fail(T.netFail); }                                    /* 偶尔读不到：再试几次 */
+    else if (cur.error || cur.status === 'not_found' || cur.status === 'error') return fail(cur.status ? T.notFound : (cur.error || T.notFound));
+    else if (cur.status === 'choose'){ const cs = onMap(cur.candidates); if (!o.loading || !cs.length) return fail(T.notFound); const i = await LD.choose(cs, o.url || key); if (tok !== openTok) return; if (i == null) return fail(T.pickNoHint, true); return check(o.url || cur.input_url || key, i); }
+    else { miss = 0; if (o.loading) LD.update(sim ? cur : forLoad(cur, key)); if (cur.status === 'done' && cur.store){ d = cur; break; } }
+    await sleep(sim ? Math.max(250, 1500 / SIM) : 1500); if (tok !== openTok) return;
+    if (!sim) d = await get();
+  }
+  if (o.loading) await LD.done(forLoad(d, key));                                            /* 过场收尾、淡出以后再进报告 */
+  if (tok !== openTok) return;
+  enter(key, prep(d, key)); if (d.fill && d.fill.running) follow(key, tok, d);
+}
+/* 进了报告以后，后台还在接着问：每 4 秒读一次，数涨了就重画 */
+async function follow(key, tok, d0){
+  const sig = d => JSON.stringify(d.overall || {}) + '|' + ((d.score || {}).total) + '|' + JSON.stringify(d.fill || {}); let last = sig(d0);
+  for (;;){
+    await sleep(4000); if (tok !== openTok || KEY !== key || view !== 'report') return;
+    const d = await api('/api/result?key=' + encodeURIComponent(key)).catch(() => null); if (!d || d.status !== 'done' || !d.store) continue;
+    if (sig(d) !== last){ last = sig(d); if (tok !== openTok || KEY !== key) return; refresh(prep(d, key)); }
+    if (!(d.fill && d.fill.running)){ toast(t(T.fillDone, { total: M.asked })); return; }   /* 问满了说一声（2026-12-03 Fyno 加） */
+  }
+}
+/* 从输入框提交：先进过场（1 秒内离开首页），再去要查询编号 */
+async function check(url, pick){
+  const tok = ++openTok; LD.open({ label: url, speed: SIM || 1 });
+  let j = null; try { j = await api('/api/check', pick != null ? { url, pick } : { url }); } catch (e) {}
+  if (tok !== openTok) return;
+  /* 后端在这里回的名单装在 j.choose 里（server.py branch_route），地图上没找到的候选（没有 place_id）不列。2026-12-04 Fyno 对齐后端 */
+  if (j && j.status === 'choose'){ const cs = onMap((j.choose || j).candidates); if (!cs.length) return fail(T.notFound); const i = await LD.choose(cs, url); if (tok !== openTok) return; if (i == null) return fail(T.pickNoHint, true); return check(url, i); }
+  if (!j || j.error || !j.key) return fail((j && j.error) || T.netFail);
+  return watch(j.key, tok, { url, loading: true });
+}
+/* 直接打开一家店（分享链接、首页上的「试试这两家」）。label 是过场第一屏上写的名字 */
+function openKey(key, loading, label){ const tok = ++openTok, ld = !!loading && !STATIC; if (ld) LD.open({ label: label || key, speed: SIM || 1 }); return watch(key, tok, { loading: ld }); }
 function hintReset(){ const h = $('#hint'); h.className = 'hint'; h.innerHTML = '<span>免费</span><span>约 1 分钟</span><span>只替你问，不改你的任何资料</span>'; }
 function hintErr(msg){ const h = $('#hint'); h.className = 'hint err'; h.textContent = msg; }
-/* 后端要老板先选一家（多家分店）或先确认是不是这家（把握低）：列在输入框下面，点一家就带着「第几家」再提交（2026-12-04）。没在地图上找到的候选不列。 */
-function showPick(d){
-  const cs = (d.candidates || []).filter(c => c.place_id), box = $('#pick');
-  $('#pickT').textContent = cs.length > 1 ? T.pickMany.replace('{n}', cs.length) : T.pickOne;
-  $('#pickL').innerHTML = cs.map(c => '<button type="button" data-pick="' + esc(c.i) + '"><b>' + esc(c.name) + '</b><span>' + esc(c.address) + '</span><i>' + esc(T.pickGo) + '</i></button>').join('');
-  $('#pickNo').textContent = T.pickNo; $('#pickNo').hidden = cs.length > 1;
-  box.dataset.url = d.input_url || d.key || ''; hintReset(); $('#hint').hidden = true; box.hidden = false;
-}
-function hidePick(){ $('#pick').hidden = true; $('#hint').hidden = false; }
-function fail(err){ if (err && err.choose){ if (view !== 'home') goHome(); showPick(err.choose); } else { hidePick(); hintErr((err && err.error) || T.netFail); } }
-const askBtn = $('#ask .btn'), askHtml = askBtn.innerHTML;
-function busy(on){ askBtn.disabled = on; askBtn.innerHTML = on ? '正在查…' : askHtml; }
-$('#ask').addEventListener('submit', async e => {
+$('#ask').addEventListener('submit', e => {
   e.preventDefault(); const form = $('#ask'), v = input.value.trim();
   if (!v){ form.classList.remove('shake'); void form.offsetWidth; form.classList.add('shake'); hintErr('先输入店名或官网，比如 baonoodlehouse.com'); input.focus(); return; }
-  busy(true); hidePick();
-  try { const j = await api('/api/check', { url: v }); if (!j || j.error || !j.key) throw j || {}; if (j.choose) throw { choose: j.choose };   /* 连锁店：这个网址名下有不止一家，先选（2026-12-04） */ await openKey(j.key, true); }
-  catch (err) { fail(err); }
-  busy(false);
+  check(v);
 });
-input.addEventListener('input', () => { hidePick(); if ($('#hint').classList.contains('err')) hintReset(); });
-document.addEventListener('click', e => { const b = e.target.closest('[data-try]'); if (b){ hidePick(); openKey(b.dataset.try, true).catch(fail); } });
-document.addEventListener('click', async e => {
-  const b = e.target.closest('#pick [data-pick]'); if (!b) return;
-  const url = $('#pick').dataset.url, pick = +b.dataset.pick; hidePick(); busy(true);
-  try { const j = await api('/api/check', { url, pick }); if (!j || j.error || !j.key) throw j || {}; await openKey(j.key, true); }
-  catch (err) { fail(err); }
-  busy(false);
-});
-$('#pickNo').addEventListener('click', () => { hidePick(); const h = $('#hint'); h.className = 'hint'; h.textContent = T.pickNoHint; input.focus(); });
+input.addEventListener('input', () => { if ($('#hint').classList.contains('err')) hintReset(); });
+document.addEventListener('click', e => { const b = e.target.closest('[data-try]'); if (b) openKey(b.dataset.try, true, b.textContent.trim()); });
 document.addEventListener('click', e => {
   const a = e.target.closest('#toDemo,#other,#toHow,#toGeo,#ctaBtn,#rCta,#rAgain,#toHome'); if (!a) return;
   e.preventDefault();
   if (a.id === 'toGeo' || a.id === 'toHow'){ if (view !== 'home') goHome(); setTimeout(() => $(a.id === 'toGeo' ? '#geo' : '#how').scrollIntoView({ behavior: RM ? 'auto' : 'smooth', block: 'start' }), 60); return; }
   if (a.id === 'ctaBtn'){ window.scrollTo({ top: 0, behavior: RM ? 'auto' : 'smooth' }); setTimeout(() => input.focus({ preventScroll: true }), RM ? 0 : 500); return; }
-  if (a.id === 'toDemo') return openKey(EX_KEY, true).catch(() => toast(T.netFail));
+  if (a.id === 'toDemo') return openKey(EX_KEY, true, 'Bao Noodle House');
   if (a.id === 'rCta') return toast(T.ctaToast);
-  if (a.id === 'toHome'){ if (view === 'home') window.scrollTo({ top: 0, behavior: RM ? 'auto' : 'smooth' }); else backHome(); return; }
+  if (a.id === 'toHome'){ if (view === 'home') window.scrollTo({ top: 0, behavior: RM ? 'auto' : 'smooth' }); else backHome(); return; }   /* 左上角「GEO Check」点回首页 */
   if (a.id === 'other' || a.id === 'rAgain'){ backHome(); setTimeout(() => { input.value = ''; input.focus(); }, 120); }
 });
 addEventListener('scroll', () => { if (view === 'home') lightAll(); }, { passive: true });
 addEventListener('resize', () => {
   placeHL();
   if (view !== 'report') return;
-  rCur = -1; rSpy(); const pf = $('#pfseg [aria-pressed="true"]'); if (pf) segSet($('#pfseg'), pf.dataset.f, 'f');
-  if (rpEl.classList.contains('ld-run')){ ldUnits().filter(u => u.classList.contains('is-wait')).forEach(skBuild); setWave(rpEl); }
+  hFitAll(); rCur = -1; rSpy(); const pf = $('#pfseg [aria-pressed="true"]'); if (pf) segSet($('#pfseg'), pf.dataset.f, 'f');
 });
 /* 按网址决定先看哪一页：/#k=<店> 直接开报告，否则是首页 */
 function route(){
   const m = /[#&]k=([^&]+)/.exec(location.hash), key = m ? decodeURIComponent(m[1]) : '';
-  if (key){ if (key !== KEY) openKey(key, true).catch(err => { goHome(); fail(err && err.choose ? err : { error: T.notFound }); }); }
-  else if (view !== 'home') goHome();
+  if (key){ if (key !== KEY) openKey(key, true); }
+  else if (view !== 'home' || LD.isOpen()) goHome();
 }
 addEventListener('hashchange', route); addEventListener('popstate', route); homeUnder();
 (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(route);
