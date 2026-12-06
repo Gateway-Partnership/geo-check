@@ -1339,3 +1339,4 @@ a.brand{color:inherit;text-decoration:none;cursor:pointer}
 .qa__list li.qa__grp+li{border-top:0}
 @media (max-width:640px){.qa__c{grid-template-columns:104px minmax(0,1fr) auto;font-size:14px}.qa__cls{margin:0 0 14px;padding:14px}}
 .qa__list li.q--broad em.zero{color:var(--muted)}
+.qa__clsf{margin-top:4px;font-size:12.5px;color:var(--muted)}
