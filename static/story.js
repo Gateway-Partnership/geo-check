@@ -9,6 +9,7 @@
 'use strict';
 const $ = s => document.querySelector(s), $$ = (s, r) => [...(r || document).querySelectorAll(s)];
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const NARROW = matchMedia('(max-width: 900px)');   /* 手机和平板竖屏的宽度。和 story.css 最后 r22 那一段的 900px 是同一个数 */
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const ic = k => '/static/assets/pf/' + k + '.png';
 const EX_KEY = 'baonoodlehouse.com';
@@ -176,7 +177,7 @@ function build(d){
   const qs = (d.questions || []).map(q => {
     const runs = ENG.map(e => (((q.engines || {})[e[0]]) || []).filter(r => r.status === 'ok'));
     const all = runs[0].concat(runs[1]);
-    return { zh: q.text_zh || q.text, en: q.text_zh ? q.text : '', runs, klass: q.klass || '', asked: all.length, rec: all.filter(r => r['class'] === 'recommend').length };
+    return { zh: q.text_zh || q.text, en: q.text_zh ? q.text : '', why: noYou(q.why_zh || ''), runs, klass: q.klass || '', asked: all.length, rec: all.filter(r => r['class'] === 'recommend').length };
   }).filter(q => q.asked);
   /* 12-06：问题分三类显示，先放老板已经站住的（招牌菜），再到品类，最后是往上一层的大类。12-06 之前的报告没有 klass，照旧不分组 */
   if (qs.length && qs.every(q => q.klass)) qs.sort((a, b) => QCLS.indexOf(a.klass) - QCLS.indexOf(b.klass));
@@ -192,7 +193,7 @@ function build(d){
   /* 官网对比：这家店的官网（site_check）对 官网被 AI 读得最多的那家店的官网（rival_site_check）。
      谁是「读得最多的那家」、两边各被读了几次，看 leaders.website。
      新后台的 result.json 里这三样都有。仓里 data/ 下的两份旧结果没有，就用 static/sample-site-check.js
-     里存的那一份（页面上会标「示例数据」）。连示例也没有时，退回去用 sites / own_site 里的次数，只比次数。
+     里存的那一份（新后台 12-01 对这两家店的真实结果）。连这一份也没有时，退回去用 sites / own_site 里的次数，只比次数。
      这里只是把后端的数整理成页面好用的样子，分数、做到几项、差几项都是后端算好的，前端不自己算。 */
   const SS = (window.SAMPLE_SITE_CHECK || {})[d.key], siteSample = !d.site_check && !!SS, sc = d.site_check || (SS && SS.site_check) || null, rsc = d.rival_site_check || (SS && SS.rival_site_check) || null, lw = ((siteSample ? SS.leaders : d.leaders) || {}).website || null;
   const host = u => String(u || '').replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/.*$/, '');
@@ -216,20 +217,18 @@ function build(d){
   const srcN = k => (((d.source_groups || []).filter(g => g.kind === k)[0]) || {}).count || 0;
   const pf = (((d.platforms || {}).rows) || []).filter(r => !r.error && !r.unsure && (r.kind === 'page' || r.kind === 'mention')).map(r => ({ key: r.key, name: String(r.name).replace(' 地图', ' 地图'), sub: r.sub, kind: r.kind, cls: r['class'] || '', domain: r.domain, ai: /^cat_/.test(r.key) ? 0 : aiOf(r.domain), cat: r.found ? 'y' : (!hasRival || rf[r.key]) ? 'x' : 'z' }));
   const nap = (((d.platforms || {}).rows) || []).filter(r => !r.error && !r.base && (r.phone_ok != null || r.addr_ok != null || r.hours_ok != null)).map(r => ({ key: r.key, name: r.name, phone_ok: r.phone_ok, addr_ok: r.addr_ok, hours_ok: r.hours_ok }));
-  /* 营业时间：Google 上的（store.hours）对比各平台上的。平台那一行有真实的 hours 就用真实的；
-     没有就用 static/sample-hours.js 里的示例（页面上会标「示例数据」）。网址加 ?hours=ok 可以看全对的样子。 */
-  /* 后台已经真的读过各平台的店铺页（platforms.deep_done）：只用真实的营业时间，不再拿示例数据补（Jaye 2026-12-02 的修补） */
-  const SH = ((d.platforms || {}).deep_done ? {} : (window.SAMPLE_HOURS || {})[d.key]) || {}, toMap = a => { const o = {}; (a || []).forEach(x => { o[x.day] = hNorm(x.hours); }); return o; };
-  let hRef = toMap(st.hours), hSample = false; if (!Object.keys(hRef).length && SH.google){ hRef = {}; Object.keys(SH.google).forEach(k => { hRef[k] = hNorm(SH.google[k]); }); hSample = true; }
-  const hRows = !Object.keys(hRef).length ? [] : (((d.platforms || {}).rows) || []).filter(r => !r.error && !r.base && r.found).map(r => {
-    let days = null; if (r.hours && r.hours.length) days = toMap(r.hours); else if (SH.platforms && SH.platforms[r.key]){ hSample = true; days = Object.assign({}, hRef); if (!/[?&]hours=ok\b/.test(location.search)) Object.keys(SH.platforms[r.key]).forEach(k => { days[k] = hNorm(SH.platforms[r.key][k]); }); }
-    return days && { key: r.key, name: r.name, days, diff: T.days.filter(x => days[x[0]] != null && days[x[0]] !== hRef[x[0]]).map(x => x[0]) };
-  }).filter(Boolean);
+  /* 营业时间：Google 上的（store.hours）对比各平台上的（platforms.rows[].hours）。两边都是后端真的读到的才比；
+     后端没给，这一块就不显示。原来没有时拿 static/sample-hours.js 里编的示例补上、再标「示例数据」，12-05 去掉了：报告里只放真的 */
+  const toMap = a => { const o = {}; (a || []).forEach(x => { o[x.day] = hNorm(x.hours); }); return o; }, hRef = toMap(st.hours);
+  const hRows = !Object.keys(hRef).length ? [] : (((d.platforms || {}).rows) || []).filter(r => !r.error && !r.base && r.found && r.hours && r.hours.length).map(r => {
+    const days = toMap(r.hours);
+    return { key: r.key, name: r.name, days, diff: T.days.filter(x => days[x[0]] != null && days[x[0]] !== hRef[x[0]]).map(x => x[0]) };
+  });
   const pfN = { y: pf.filter(p => p.cat === 'y').length, x: pf.filter(p => p.cat === 'x').length, z: pf.filter(p => p.cat === 'z').length };
 
   /* 七个方面 → 做得好的 / 要改进的（带一句有数字的话） */
-  const facts = k => { const f = Object.assign({}, (dim[k] || {}).facts || {}); f.miss = (f.n || 0) - (f.found || 0); f.out = (f.n || 0) - (f.top3 || 0); f.bad = (f.bad || []).length; f.rating = st.rating; f.reviews = nf(st.review_count); f.med_n = nf(f.med_n); f.asked = asked; f.rec = rec; return f; };
-  const dims = Object.keys(dim).filter(k => T.dims[k]).map(k => { const good = dim[k].score >= 60, c = T.dims[k]; return { key: k, score: dim[k].score, good, to: c.to, title: plain(t(good ? c.tGood : c.tBad)), line: plain(t(good ? c.good : c.bad, facts(k))) }; });
+  const facts = k => { const f = Object.assign({}, (dim[k] || {}).facts || {}); f.miss = (f.n || 0) - (f.found || 0); f.out = (f.n || 0) - (f.top3 || 0); f.bad = (f.bad || []).length; f.rating = st.rating; f.reviews = nf(st.review_count); f.med_n = nf(f.med_n); f.asked = asked; f.rec = rec; f.own = nf(site.own); return f; };
+  const dims = Object.keys(dim).filter(k => T.dims[k]).map(k => { const good = dim[k].score >= 60, c = T.dims[k]; return { key: k, score: dim[k].score, good, to: c.to, title: plain(t(good ? c.tGood : c.tBad)), line: plain(t(good ? c.good : (k === 'website' && site.own && c.badSome) || c.bad, facts(k))) }; });   /* 官网：被参考过几次就写几次（和第 3 屏同一个数），不写「一次都没有」 */
   const ORDER = ['ai', 'reputation', 'map', 'website', 'media', 'platforms', 'consistency'];
   const good = dims.filter(x => x.good).sort((a, b) => ORDER.indexOf(a.key) - ORDER.indexOf(b.key)), bad = dims.filter(x => !x.good).sort((a, b) => a.score - b.score);
 
@@ -239,7 +238,7 @@ function build(d){
 
   const groups = (d.source_groups || []).slice(), own = groups.filter(g => g.kind === 'own')[0] || { count: 0, names: [] };
   return {
-    key: d.key, name, date: d.asked_on, store: st, total, siteLead, site, aiPos: 1 + rivals.filter(r => r.count > rec).length, nap, demoBad: !!d._demoBad, hours: { ref: hRef, rows: hRows, sample: hSample }, dim, dims, good, bad, qs, eng, asked, rec, rivals, pf, pfN, pfClasses: ((d.platforms || {}).classes || []).slice(), pfRead: { page: srcN('claimable'), mention: srcN('editorial') }, rivalName: rp.name ? shortName(rp.name) : '', actions,
+    key: d.key, name, date: d.asked_on, store: st, total, siteLead, site, aiPos: 1 + rivals.filter(r => r.count > rec).length, nap, demoBad: !!d._demoBad, hours: { ref: hRef, rows: hRows }, dim, dims, good, bad, qs, eng, asked, rec, rivals, pf, pfN, pfClasses: ((d.platforms || {}).classes || []).slice(), pfRead: { page: srcN('claimable'), mention: srcN('editorial') }, rivalName: rp.name ? shortName(rp.name) : '', actions,
     photos: [por.photo].concat(por.photos || []).filter(Boolean).slice(0, 4), dishes: (por.dishes || []).slice(0, 3), quote: (por.quotes || [])[0],
     groups: groups.filter(g => g.kind !== 'own').sort((a, b) => b.count - a.count), own, srcTotal: groups.reduce((a, g) => a + (g.count || 0), 0), sites: (d.sites || []).slice(0, 8), grid: d.grid || null,
     fill: d.fill || null, range: (d.overall || {}).rate_range || null,   /* 第一版还在问 / 问满后的范围（2026-12-03 Fyno 加） */
@@ -270,13 +269,18 @@ const phs = $$('.rp-ph'), lb = $('#lb'), lbImg = $('#lbImg');
 /* 封面钉在原地，得分那一屏滑上来盖住它；往下滚的时候封面稍微缩小、变淡 */
 const cv = $('#r-cover'); let cvH = 1;
 function cvFit(){ cvH = cv.offsetHeight || 1; cv.style.setProperty('--cv-top', Math.min(0, innerHeight - cvH) + 'px'); cvScroll(); }
-function cvScroll(){ if (view !== 'report' || RM) return; cv.style.setProperty('--cvp', Math.max(0, Math.min(1, scrollY / (cvH * .85))).toFixed(3)); }
+function cvScroll(){ if (view !== 'report' || RM) return; const lead = Math.max(0, cvH - innerHeight);   /* 封面比屏幕高出来的那一截（手机上）：这一截滚完、封面钉住以后才开始缩小变淡 */
+  cv.style.setProperty('--cvp', Math.max(0, Math.min(1, (scrollY - lead) / ((cvH - lead) * .85))).toFixed(3)); }
 addEventListener('scroll', cvScroll, { passive: true }); addEventListener('resize', cvFit);
+if ('ResizeObserver' in window) new ResizeObserver(cvFit).observe(cv);   /* 照片、评价后到，封面会变高：高度一变就重新量 */
 /* 大照片跟着鼠标微微倾斜，高光也跟着走；小照片和评分反方向动一点，有前后层次 */
 const cvR = $('.cv__r');
 if (!RM){
   cvR.addEventListener('mousemove', e => { const r = cvR.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height; cvR.style.setProperty('--ry', ((x - .5) * 9).toFixed(2)); cvR.style.setProperty('--rx', ((.5 - y) * 7).toFixed(2)); cvR.style.setProperty('--gx', (x * 100).toFixed(1) + '%'); cvR.style.setProperty('--gy', (y * 100).toFixed(1) + '%'); cvR.style.setProperty('--go', 1); });
   cvR.addEventListener('mouseleave', () => { ['--ry', '--rx'].forEach(k => cvR.style.setProperty(k, 0)); cvR.style.setProperty('--go', 0); });
+  /* 封面：一团橙色的光跟着鼠标走（.cv__glow），鼠标在封面上时亮一些 */
+  cv.addEventListener('mousemove', e => { const r = cv.getBoundingClientRect(); cv.style.setProperty('--mx', (e.clientX - r.left).toFixed(0) + 'px'); cv.style.setProperty('--my', (e.clientY - r.top).toFixed(0) + 'px'); cv.classList.add('lit'); });
+  cv.addEventListener('mouseleave', () => cv.classList.remove('lit'));
   /* 深色屏和橙色屏：一团光跟着鼠标走 */
   $$('.scn--deep, .scn--orange').forEach(s => s.addEventListener('mousemove', e => { const r = s.getBoundingClientRect(); s.style.setProperty('--mx', (e.clientX - r.left).toFixed(0) + 'px'); s.style.setProperty('--my', (e.clientY - r.top).toFixed(0) + 'px'); }));
 }
@@ -311,18 +315,30 @@ function renderScore(){
 }
 
 /* ---------- 一对一：这家店 对 这一项的第一名 ----------
-   两个大数字面对面，下面一条「拔河」的横条：橙色是这家店占的份额，滚到眼前时从一半一半滑到真实比例。
-   o = { label: 在比什么, me: 这家店的数, them: 第一名的数, name: 第一名的名字, note: 下面那句话（可以没有） } */
+   两个大数字面对面，两家各一个首字母的圆头像（这家店橙色，对手棕色），下面一条「拔河」的横条：橙色是这家店占的份额，滚到眼前时从一半一半滑到真实比例。
+   o = { label: 在比什么, me: 这家店的数, them: 第一名的数, name: 第一名的名字, note: 下面那句话（可以没有）, tip: 鼠标移到第一名头像上的说明（可以没有） } */
 function duel(box, o){
   box.hidden = !o; if (!o) return;
-  const a = +o.me || 0, b = +o.them || 0, share = Math.max(3, Math.min(97, Math.round(a / (a + b || 1) * 100))), pic = M.store.image || M.photos[0];
+  const a = +o.me || 0, b = +o.them || 0, share = Math.max(3, Math.min(97, Math.round(a / (a + b || 1) * 100))), ini = s => esc((String(s).match(/[A-Za-z\u4e00-\u9fff]/) || [String(s).charAt(0)])[0].toUpperCase());
   const tag = a === b ? '' : '<em class="duel__tag">' + t(T.duelLead, { n: nf(Math.abs(a - b)) }) + '</em>';
   box.className = 'duel ' + (a >= b ? 'win' : 'lose'); box.style.setProperty('--a', share + '%'); box.classList.remove('in');
   box.innerHTML = '<p class="duel__k">' + o.label + '</p><div class="duel__row">' +
-    '<div class="duel__s me">' + (pic ? '<img src="' + esc(pic) + '" alt="">' : '<i>' + esc(M.name.charAt(0)) + '</i>') + '<div><span>' + G.name + (a > b ? tag : '') + '</span><p><b data-to="' + a + '">0</b><small>' + T.duelUnit + '</small></p></div></div>' +
+    '<div class="duel__s me"><i>' + ini(M.name) + '</i><div><span>' + G.name + (a > b ? tag : '') + '</span><p><b data-to="' + a + '">0</b><small>' + T.duelUnit + '</small></p></div></div>' +
     '<em class="duel__vs" aria-hidden="true">VS</em>' +
-    '<div class="duel__s them"><div><span>' + (b > a ? tag : '') + esc(o.name) + '</span><p><b data-to="' + b + '">0</b><small>' + T.duelUnit + '</small></p></div><i>' + esc((String(o.name).match(/[A-Za-z\u4e00-\u9fff]/) || [String(o.name).charAt(0)])[0].toUpperCase()) + '</i></div></div>' +
+    '<div class="duel__s them"><div><span>' + (b > a ? tag : '') + esc(o.name) + '</span><p><b data-to="' + b + '">0</b><small>' + T.duelUnit + '</small></p></div><i' + (o.tip ? ' class="q" data-tipw data-tip="' + esc(o.tip) + '"' : '') + '>' + ini(o.name) + '</i></div></div>' +
     '<div class="duel__bar" data-skb><i></i><i></i></div>' + (o.note ? '<p class="duel__n">' + o.note + '</p>' : '');
+}
+
+/* 标题下面的一条说明：这一屏是怎么测的、为什么和那家店比。paras 是一段或两段话，文字在 copy.js 的 note 开头那几条 */
+function note(box, paras){
+  box.innerHTML = '<i aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.2M12 7.8h.01"/></svg></i><div>' + paras.filter(Boolean).map(p => '<p>' + p + '</p>').join('') + '</div>';
+}
+/* 一句话的结论条：尽量排成一行。放不下就把字缩小一点（最多缩到八成）；还放不下才换行，换行时两行尽量一样长，不会只掉一个字下来 */
+function lineFit(el){
+  const sp = el && el.querySelector('span'); if (!sp || !el.offsetParent) return; el.style.fontSize = ''; el.classList.add('one');
+  const base = parseFloat(getComputedStyle(el).fontSize), over = () => sp.scrollWidth > sp.clientWidth + 1; let fs = base;
+  while (over() && fs > base * .8){ fs -= .5; el.style.fontSize = fs + 'px'; }
+  if (over()){ el.classList.remove('one'); el.style.fontSize = ''; }
 }
 
 /* ---------- 02 AI 怎么说：问题 + 点阵 + 重放回答 ---------- */
@@ -334,17 +350,19 @@ function renderQA(){
   const dense = Math.max.apply(null, M.qs.map(q => Math.max(q.runs[0].length, q.runs[1].length)).concat([0])) > 4, LIM = grouped ? 99 : 8;
   const cls = grouped ? QCLS.map(k => { const g = M.qs.filter(q => q.klass === k); return { k, n: g.length, asked: g.reduce((a, q) => a + q.asked, 0), rec: g.reduce((a, q) => a + q.rec, 0) }; }).filter(c => c.n) : [];
   const clsHtml = cls.length ? '<div class="qa__cls">' + cls.map(c => '<div class="qa__c qa__c--' + c.k + '"><span class="l">' + t(T.qCls[c.k]) + '</span><span class="bar"><i style="width:' + Math.max(4, Math.round(100 * c.rec / (c.asked || 1))) + '%"></i></span><span class="n">' + t(T.qClsN, { rec: c.rec }) + '</span><small>' + t(T.qClsQ, { n: c.n }) + ' · ' + t(T.qClsNote[c.k]) + '</small></div>').join('') + '<p class="qa__clsf">' + t(T.qClsFoot) + '</p></div>' : '';
-  tySet($('#hAi'), t(T.hAi, { asked: M.asked, rec: M.rec, c: M.rec / (M.asked || 1) < .5 ? 'r' : 'a' })); $('#lAi').innerHTML = t(T.lAi);
+  tySet($('#hAi'), t(T.hAi, { asked: M.asked, rec: M.rec, c: M.rec / (M.asked || 1) < .5 ? 'r' : 'a' })); 
+  const used = ENG.filter((e, i) => M.eng[i].n).map(e => e[2]);   /* 这次真的问过的 AI */
+  note($('#noteAi'), [t(T.noteAi, { q: M.qs.length, asked: nf(M.asked), eng: used.join(' 和 '), each: used.length > 1 ? '分别' : '' })]);
   const qa = $('#qa'); qa.className = 'qa' + (dense ? ' qa--dense' : '');
-  qa.innerHTML = '<div class="qa__l"><p class="qa__eng">' + ENG.map((e, i) => '<span class="' + (M.eng[i].rec ? '' : 'zero') + '"><img class="pi" src="' + ic(e[1]) + '" alt="">' + e[2] + ' ' + t(T.engRec) + ' <b>' + M.eng[i].rec + '</b> / ' + M.eng[i].n + ' 次</span>').join('') + '</p>' + clsHtml + '<ol class="qa__list" id="qlist">' +
-    M.qs.map((q, k) => { let n = 0; return (grouped && (k === 0 || M.qs[k - 1].klass !== q.klass) ? '<li class="qa__grp">' + t(T.qCls[q.klass]) + '</li>' : '') + '<li class="' + (k >= LIM ? 'more' : '') + (q.klass === 'broad' ? ' q--broad' : '') + '"><button type="button" data-q="' + k + '"><span class="t">' + esc(q.zh) + '</span>' + (q.en ? '<small>' + esc(q.en) + '</small>' : '<small></small>') + '<span class="dots">' + ENG.map((e, i) => '<span class="g"><img class="pi" src="' + ic(e[1]) + '" alt="' + e[2] + '">' + q.runs[i].map((r, j) => { const hit = r['class'] === 'recommend'; return '<i class="' + (hit ? 'y' : '') + '" data-e="' + i + '" data-r="' + j + '" style="--i:' + (k * 4 + n++) + '" data-tip="' + e[2] + ' · 第 ' + (j + 1) + ' 次 · ' + (hit ? '<b>' + t(T.tipYes) + '</b>' + (r.position ? '，排第 ' + r.position : '') : t(T.tipNo)) + '"></i>'; }).join('') + '</span>').join('') + '</span><em class="' + (q.rec ? '' : 'zero') + '">' + q.rec + ' / ' + q.asked + '</em></button></li>'; }).join('') +
+  qa.innerHTML = '<div class="qa__l"><p class="qa__eng">' + ENG.map((e, i) => '<span class="' + (M.eng[i].rec ? '' : 'zero') + '"><img class="pi" src="' + ic(e[1]) + '" alt="">' + e[2] + ' ' + t(T.engRec) + ' <b>' + M.eng[i].rec + '</b> / ' + M.eng[i].n + ' 次</span>').join('') + '</p><p class="qa__hint">' + t(T.lAi) + '</p>' + clsHtml + '<ol class="qa__list" id="qlist">' +
+    M.qs.map((q, k) => { let n = 0; return (grouped && (k === 0 || M.qs[k - 1].klass !== q.klass) ? '<li class="qa__grp">' + t(T.qCls[q.klass]) + '</li>' : '') + '<li class="' + (k >= LIM ? 'more' : '') + (q.klass === 'broad' ? ' q--broad' : '') + '"><button type="button" data-q="' + k + '"' + (q.why && q.en ? ' title="' + esc(q.en) + '"' : '') + '><span class="t">' + esc(q.zh) + '</span>' + (q.why ? '<small><b>' + T.qWho + '</b>' + esc(q.why) + '</small>' : q.en ? '<small>' + esc(q.en) + '</small>' : '<small></small>') + '<span class="dots">' + ENG.map((e, i) => '<span class="g"><img class="pi" src="' + ic(e[1]) + '" alt="' + e[2] + '">' + q.runs[i].map((r, j) => { const hit = r['class'] === 'recommend'; return '<i class="' + (hit ? 'y' : '') + '" data-e="' + i + '" data-r="' + j + '" style="--i:' + (k * 4 + n++) + '" data-tip="' + e[2] + ' · 第 ' + (j + 1) + ' 次 · ' + (hit ? '<b>' + t(T.tipYes) + '</b>' + (r.position ? '，排第 ' + r.position : '') : t(T.tipNo)) + '"></i>'; }).join('') + '</span>').join('') + '</span><em class="' + (q.rec ? '' : 'zero') + '">' + q.rec + ' / ' + q.asked + '</em></button></li>'; }).join('') +
     '</ol>' + (M.qs.length > LIM ? '<button type="button" class="qa__more" id="qaMore">' + t(T.qaAll, { n: M.qs.length }) + '</button>' : '') + '</div><div class="qa__r"><div class="qc-w"><div class="qc" id="qc" aria-live="polite"></div></div></div>';
   qSel = qPick(0); qShow(false);
   /* 排行 */
   const rows = M.rivals.slice(0, 4).map(r => [r.short, r.count, 0, r.rating, r.reviews]).concat([[M.name, M.rec, 1, M.store.rating, M.store.review_count]]).sort((a, b) => b[1] - a[1]), max = Math.max.apply(null, rows.map(r => r[1]).concat([1])), lead = rows[0];
   /* 开头先来一对一：这家店 对 被 AI 说到最多的那家店。那句结论放在对决下面，排行只留柱子 */
   const L1 = M.rivals[0], say = lead[2] ? t(T.rankAhead, { asked: M.asked, rec: M.rec }) : t(T.rankBehind, { asked: M.asked, lead: esc(lead[0]), count: lead[1], rec: M.rec, pos: M.aiPos });
-  duel($('#duelAi'), L1 && { label: t(T.duelAi, { asked: M.asked }), me: M.rec, them: L1.count, name: L1.short, note: say });
+  duel($('#duelAi'), L1 && { label: t(T.duelAi, { asked: M.asked }), me: M.rec, them: L1.count, name: L1.short, note: say, tip: L1 && t(M.rec > L1.count ? T.tipLeadAhead : T.tipLead, { lead: esc(L1.short), count: nf(L1.count), rec: nf(M.rec) }) });
   /* 排行里每家店名字下面一个小标签：Google 评分 · 评价数（后台查到了才有）。下面一句结论：AI 常说到的店，评价是不是更多。
      这就是原来「口碑」那一屏想说的全部，所以那一屏去掉了 */
   const tag = r => r[3] && r[4] ? '<small>' + STAR + t(T.rankTag, { r: Number(r[3]).toFixed(1), n: nf(r[4]) }) + '</small>' : '';
@@ -357,9 +375,14 @@ function renderQA(){
   const F = M.fill, R = M.range;
   $('#aiNote').innerHTML = F && F.running ? t(T.aiPart, { asked: M.asked, total: F.target }) : R && M.asked >= 50 ? t(T.aiVary, { lo: Math.round(R[0] * M.asked), hi: Math.round(R[1] * M.asked) }) : t(T.aiVaryPlain);
 }
+/* 手机上：重放回答的那块面板挪到选中的那个问题下面，像手风琴一样在原地展开；电脑上还在右边 */
+function qaDock(){
+  const r = $('#qa .qa__r'), on = $('#qlist button.on'); if (!r) return;
+  const host = NARROW.matches && on ? on.parentElement : $('#qa'); if (r.parentElement !== host) host.appendChild(r);
+}
 async function qShow(anim){
   const tok = ++qTok, q = M.qs[qSel.q], run = q.runs[qSel.e][qSel.r], e = ENG[qSel.e], qc = $('#qc'); if (!run) return;
-  $$('#qlist button').forEach(b => b.classList.toggle('on', +b.dataset.q === qSel.q));
+  $$('#qlist button').forEach(b => b.classList.toggle('on', +b.dataset.q === qSel.q)); qaDock();
   $$('#qlist .dots i').forEach(i => i.classList.toggle('sel', +i.closest('button').dataset.q === qSel.q && +i.dataset.e === qSel.e && +i.dataset.r === qSel.r));
   const hit = run['class'] === 'recommend', names = run.names || [], pos = hit ? (run.position || 0) : 0;
   let show = names.slice(0, 6).map((n, i) => [i + 1, n]); if (pos > 6) show = show.slice(0, 5).concat([[pos, names[pos - 1]]]);
@@ -386,34 +409,40 @@ function qAuto(on){ qAutoTok++; $('#qa').classList.toggle('auto', !!on && !RM &&
 $('#qa').addEventListener('animationend', e => { if (e.animationName === 'qProg') qNext(qAutoTok); });
 $('#qa').addEventListener('click', e => {
   qAuto(false);
-  const more = e.target.closest('#qaMore'); if (more){ const on = $('#qa').classList.toggle('all'); more.textContent = on ? T.qaLess : t(T.qaAll, { n: M.qs.length }); return; }
+  const more = e.target.closest('#qaMore'); if (more){ const on = $('#qa').classList.toggle('all'); more.textContent = on ? T.qaLess : t(T.qaAll, { n: M.qs.length });
+    const cur = $('#qlist button.on'); if (!on && NARROW.matches && cur && !cur.offsetParent){ qSel = qPick(0); qShow(false); }   /* 手机上收起时，选中的那一题被收走了：回到第一题 */
+    return; }
   const dot = e.target.closest('.dots i'), b = e.target.closest('#qlist button'); if (!b) return;
+  const y0 = b.getBoundingClientRect().top;
   qSel = dot ? { q: +b.dataset.q, e: +dot.dataset.e, r: +dot.dataset.r } : qPick(+b.dataset.q); qShow(true);
+  /* 手机上：上面那一题的面板收走以后，点的这一题会往上跳。把页面跟着挪同样的距离，手指下面还是这一题 */
+  if (NARROW.matches){ const dy = b.getBoundingClientRect().top - y0; if (dy) scrollBy({ top: dy, behavior: 'instant' }); }
 });
 
 /* ---------- 03 官网对比 ----------
    这家店的官网 对 官网被 AI 读得最多的那家店的官网。上面两个画出来的浏览器窗口，里面是官网截图；
-   截图上贴着「没做到」的几项；窗口下面是 AI 读了几次和体检总分；再下面是四个方向的牌，可以一张一张展开看。
+   截图左下角一个小标写着还差几项，点开是「没做到」的几项；窗口下面是 AI 读了几次和体检总分；再下面是四个方向的牌，可以一张一张展开看。
    数据在 M.site（build() 里整理）。字段说明见 static/sample-site-check.js 开头和 docs/redesign-notes.md。 */
 function renderSrc(){
   const S = M.site, me = S.me, th = S.them, v = { own: nf(S.own), rival: nf(S.rival), lead: esc(S.lead), s1: me.score, s2: th.score };
   /* 标题按这家店的情况选一句：没有可比的店 / 一次没被读 / 被读得比那家少 / 比那家多 */
   const mode = !S.hasLead ? 'Solo' : !S.own ? 'Zero' : S.own < S.rival ? 'Less' : 'Lead';
   $('#kSrc').innerHTML = t(S.hasLead ? T.kSrcVs : T.kSrcSolo, v);
-  tySet($('#hSrc'), t(T['hSrc' + mode], v)); $('#lSrc').innerHTML = t(S.hasLead ? T.lSrc : T.lSrcSolo, v);
-  const pic = M.store.image || M.photos[0], ini = s => esc((String(s).match(/[^\s\d!-\/:-@\[-`{-~]/) || [String(s).charAt(0)])[0].toUpperCase());
-  const avMe = pic ? '<img class="av" src="' + esc(pic) + '" alt="">' : '<i class="av">' + ini(M.name) + '</i>', avTh = '<i class="av">' + ini(S.lead) + '</i>';
+  tySet($('#hSrc'), t(T['hSrc' + mode], v));
+  note($('#noteSrc'), [t(T.noteSrc1), t(mode === 'Solo' ? T.noteSrc2Solo : mode === 'Lead' ? T.noteSrc2Lead : T.noteSrc2, v)]);
+  const ini = s => esc((String(s).match(/[^\s\d!-\/:-@\[-`{-~]/) || [String(s).charAt(0)])[0].toUpperCase());
+  const avMe = '<i class="av me">' + ini(M.name) + '</i>', avTh = '<i class="av">' + ini(S.lead) + '</i>';
   const X = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>', OUT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16L16 8M9 8h7v7"/></svg>';
 
-  /* 贴在截图上的标签：后端判「没做到」的项，贴最前面 3 张，多的写「还有 N 项」（不把截图盖住）。鼠标放上去看后端看到了什么。
-     一项都不差，就贴一张绿色的「N 项全做到」。 */
+  /* 截图左下角的一个小标：「还差 N 项」。点一下展开成小卡，列出后端判「没做到」的最前面 3 条，多的写「还有 N 项」；再点一下收回去。
+     鼠标放到某一条上看后端看到了什么。一项都不差，就是一个绿色的「N 项全做到」，点不开。 */
   const tags = s => {
     if (!s.has || !s.shots.length) return '';
     const miss = []; s.order.forEach(k => s.groups[k].items.forEach(i => { if (i.ok === false) miss.push(i); }));
-    if (!miss.length) return '<span class="sv__tags"><span class="sv__tag ok" style="--i:0">' + CHK + t(T.svTagAll, { n: s.good }) + '</span></span>';
+    if (!miss.length) return '<span class="sv__miss ok"><b>' + CHK + t(T.svTagAll, { n: s.good }) + '</b></span>';
     const show = miss.slice(0, 3), more = miss.length - show.length;
-    return '<span class="sv__tags">' + show.map((i, k) => '<span class="sv__tag p' + k + '" style="--i:' + k + '" data-tip="' + esc('<b>' + esc(i.name) + '</b>' + (i.see ? '<br>' + esc(i.see) : '')) + '">' + X + (T.svTags[i.key] || esc(i.name)) + '</span>').join('') +
-      (more > 0 ? '<span class="sv__tag more p5" style="--i:5">' + t(T.svTagMore, { n: more }) + '</span>' : '') + '</span>';
+    return '<span class="sv__miss" role="button" tabindex="0" aria-expanded="false"><b>' + t(T.svTagH, { n: miss.length }) + '<svg class="sv__cv" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 14.5l6-6 6 6"/></svg></b><span class="sv__ml">' + show.map((i, k) => '<span class="sv__tag" style="--i:' + k + '" data-tip="' + esc('<b>' + esc(i.name) + '</b>' + (i.see ? '<br>' + esc(i.see) : '')) + '">' + X + (T.svTags[i.key] || esc(i.name)) + '</span>').join('') +
+      (more > 0 ? '<em>' + t(T.svTagMore, { n: more }) + '</em>' : '') + '</span></span>';
   };
   /* 一个画出来的浏览器窗口：三个小圆点 + 地址栏里的网址 + 里面的官网截图（最多 3 张，从上到下接起来，自己慢慢往下滚）。
      点窗口会在新标签页打开真的官网。没有截图时窗口里写一句为什么。 */
@@ -453,13 +482,22 @@ function renderSrc(){
   const good = me.score != null && th.score != null && me.score >= th.score, tk = 'take' + mode + ((mode === 'Zero' || mode === 'Less') && good ? 'Good' : '');
   const say = t(T[tk], v) + (!me.has || !keys.length ? '' : weak ? t(T.takeWeak, { g: (T.svGroups[weak[0]] || {}).n || esc(weak[1].name), miss: weak[1].missing }) : t(T.takeFull));
   $('#tSrc').hidden = !say; $('#tSrc').innerHTML = '<span>' + say + '</span><a href="#r-plan" data-goto>' + T.takeGo + '</a>';
-  const notes = th.notes.filter(n => /判不了/.test(n)).map(n => t(T.svNoteTh, v) + esc(n)).concat(me.third ? [t(T.svThird)] : []).concat(S.sample ? [T.svSample] : []);
+  const notes = th.notes.filter(n => /判不了/.test(n)).map(n => t(T.svNoteTh, v) + esc(n)).concat(me.third ? [t(T.svThird)] : []);
   $('#svNote').hidden = !notes.length; $('#svNote').innerHTML = notes.map(n => '<span>' + n + '</span>').join('');
 
 }
 /* 四个方向的牌：鼠标移到哪张，哪张展开（点一下、用键盘选中也行） */
-function svOpen(p){ if (!p || p.classList.contains('on')) return; $$('#sv .sv__p').forEach(x => { const on = x === p; x.classList.toggle('on', on); x.setAttribute('aria-expanded', String(on)); }); }
+function svOpen(p){ if (!p || p.classList.contains('on')) return; const y0 = p.getBoundingClientRect().top;
+  $$('#sv .sv__p').forEach(x => { const on = x === p; x.classList.toggle('on', on); x.setAttribute('aria-expanded', String(on)); });
+  /* 手机上四条竖着排：上面那条收起来，点的这条会往上跳，页面跟着挪回来 */
+  if (NARROW.matches){ const dy = p.getBoundingClientRect().top - y0; if (dy) scrollBy({ top: dy, behavior: 'instant' }); } }
 ['mouseover', 'click', 'focusin'].forEach(ev => $('#sv').addEventListener(ev, e => svOpen(e.target.closest('.sv__p'))));
+/* 截图左下角的小标：点一下展开 / 收起。它在窗口那个链接里面，所以要拦住，不然会跳去官网 */
+function svMiss(e){ const m = e.target.closest('.sv__miss'); if (!m) return; e.preventDefault(); if (m.classList.contains('ok')) return;
+  if (m.classList.contains('open') && e.target.closest('.sv__tag')) return;   /* 展开以后点里面的某一条：是看那一条的说明（手机上只能点），不收起 */
+  m.setAttribute('aria-expanded', String(m.classList.toggle('open'))); }
+$('#sv').addEventListener('click', svMiss);
+$('#sv').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('sv__miss')) svMiss(e); });
 
 /* ---------- 04 地图：店和 9 个路口按经纬度落在真实底图上（底图瓦片走 /api/tile） ---------- */
 const Z = 15, TILE = 256;
@@ -480,6 +518,7 @@ function renderMap(){
   m.style.setProperty('--sx', pct(sx)); m.style.setProperty('--sy', pct(sy));
   m.innerHTML = tiles + '<span class="rp-scan" style="left:' + pct(sx) + ';top:' + pct(sy) + '"></span>' +
     cells.map((c, i) => '<button type="button" class="rp-pt ' + (!c.rank ? '' : c.rank <= 3 ? 't' : c.rank <= 10 ? 'm' : '') + (i === home ? ' sel' : '') + '" data-c="' + i + '" style="left:' + pct(xs[i] - left) + ';top:' + pct(ys[i] - top) + ';--i:' + order.indexOf(i) + '" aria-label="' + (c.rank ? t(T.cellAria, { i: i + 1, rank: c.rank }) : t(T.cellAriaOut, { i: i + 1 })) + '">' + (c.rank || '–') + '</button>').join('') +
+    '<i class="rp-pin' + (best / V < .05 ? ' over' : '') + '" style="left:' + pct(sx) + ';top:' + pct(sy) + '"><svg viewBox="0 0 32 42" aria-hidden="true"><path d="M16 40.5S29.5 26.6 29.5 15.5a13.5 13.5 0 0 0-27 0C2.5 26.6 16 40.5 16 40.5Z"/><circle cx="16" cy="15.5" r="5.4"/></svg></i>' +
     '<span class="rp-home' + (sy / V > .72 ? ' up' : '') + '" style="left:' + pct(sx) + ';top:' + pct(sy) + '"><b>' + t(T.homeTag) + '</b>' + (street ? '<small>' + PIN + esc(street) + '</small>' : '') + '</span><span class="rp-credit">底图 © OpenStreetMap · CARTO</span>';
   mapCell = (i, anim) => {
     const c = cells[i], el = $('#rcell');
@@ -491,7 +530,8 @@ function renderMap(){
   tySet($('#hMap'), top3 === n ? t(T.hMapAll, { n }) : t(T.hMapSome, { n, out: n - top3 })); /* 排第一次数最多的是谁：自己最多就说自己，否则写出那家店的名字 */
   const firsts = {}; cells.forEach(c => { if (c.rank !== 1 && c.top && c.top[0]) firsts[c.top[0]] = (firsts[c.top[0]] || 0) + 1; });
   const lead = Object.keys(firsts).sort((a, b) => firsts[b] - firsts[a])[0], mine = cells.filter(c => c.rank === 1).length;
-  $('#lMap').innerHTML = t(T.lMap, { n, kw: esc(g.keyword || '') }) + (mine && mine >= (firsts[lead] || 0) ? t(T.lMapMine, { k: mine }) : lead && firsts[lead] > 1 ? t(T.lMapLead, { lead: esc(shortName(lead)), k: firsts[lead] }) : '');
+  const kwZh = g.keyword_zh || T.kwZh[String(g.keyword || '').trim().toLowerCase()], kw = esc(g.keyword || '') + (kwZh ? '（' + esc(kwZh) + '）' : '');
+  note($('#noteMap'), [t(T.noteMap1, { n, kw }) + (mine && mine >= (firsts[lead] || 0) ? t(T.noteMapMine, { k: mine }) : lead && firsts[lead] > 1 ? t(T.noteMapLead, { lead: esc(shortName(lead)), k: firsts[lead] }) : ''), t(T.noteMap2)]);
   /* 地图旁边的店卡：照片、全名、地址，能点去 Google 地图核对 */
   const pic = M.store.image || M.photos[0], sc = $('#rstore');
   sc.innerHTML = (pic ? '<img src="' + esc(pic) + '" alt="">' : '') + '<div><b>' + esc(M.store.name) + '</b><span>' + PIN + esc(M.store.address || '') + '</span></div>' + (M.store.maps_url ? '<a href="' + esc(M.store.maps_url) + '" target="_blank" rel="noopener"><img class="pi" src="' + ic('google') + '" alt="">' + T.mapOpen + GO + '</a>' : '');
@@ -505,11 +545,11 @@ function chips(f, anim){
   /* 按类型分行：左边是类型名，右边是这一类的平台。每个平台的类型是后台给的 sub（点评网站、美食媒体、外卖平台……），
      copy.js 的 pfGroups 把它们归成六类。归不进去的，用后台的 class 当类名。
      AI 读过的排前面，卡片右上角标「AI 读了 N 次」 */
-  const c = $('#chips'), list = M.pf.filter(p => p.cat === f), solo = !M.rivalName, order = T.pfGroups.map(g => g.n);
+  const c = $('#chips'), list = M.pf.filter(p => p.cat === f), order = T.pfGroups.map(g => g.n);
   const gOf = p => { const g = T.pfGroups.filter(x => x.subs.indexOf(p.sub) >= 0)[0]; return g ? g.n : (p.cls || T.pfOther); };
   list.forEach(p => { if (order.indexOf(gOf(p)) < 0) order.push(gOf(p)); });
-  const one = (p, i) => { const st = t((T.chipSt[p.kind] || T.chipSt.page)[f === 'x' && solo ? 'xSolo' : f]);
-    return '<div class="rp-chip ' + f + '" style="--i:' + i + '"' + (p.ai ? ' data-tip="' + esc(t(T.chipTip, { site: esc(p.name), n: p.ai }) + st + '。') + '"' : '') + '><img class="pi" src="' + pfIcon(p.key) + '" alt="" onerror="this.style.visibility=\'hidden\'"><div><b>' + esc(p.name) + '</b><span>' + st + '</span></div>' + (p.ai ? '<em class="ai">' + t(T.chipAi, { n: p.ai }) + '</em>' : '') + '</div>'; };
+  /* 卡片上只有图标和名字。是哪一种，上面那根条和卡片的颜色已经说了 */
+  const one = (p, i) => '<div class="rp-chip ' + f + '" style="--i:' + i + '"' + (p.ai ? ' data-tip="' + esc(t(T.chipTip, { site: esc(p.name), n: p.ai })) + '"' : '') + '><img class="pi" src="' + pfIcon(p.key) + '" alt="" onerror="this.style.visibility=\'hidden\'"><b>' + esc(p.name) + '</b>' + (p.ai ? '<em class="ai">' + t(T.chipAi, { n: p.ai }) + '</em>' : '') + '</div>';
   let n = 0;
   const html = order.map(k => { const xs = list.filter(p => gOf(p) === k).sort((a, b) => b.ai - a.ai); return !xs.length ? '' :
     '<div class="rp-cg"><p class="rp-cgh"><b>' + esc(k) + '</b><span>' + t(T.pfClassN, { n: xs.length }) + '</span></p><div class="rp-chips__g">' + xs.map(p => one(p, n++)).join('') + '</div></div>'; }).join('');
@@ -518,7 +558,10 @@ function chips(f, anim){
 }
 function renderPf(){
   const N = M.pfN, first = N.x ? 'x' : 'y', con = M.dim.consistency;
-  tySet($('#hPf'), N.x && M.rivalName ? t(T.hPfMiss, { x: N.x }) : t(T.hPfOk)); $('#lPf').innerHTML = t(T.lPf, { n: M.pf.length }) + (M.pfRead.page || M.pfRead.mention ? t(T.lPfRead, { a: nf(M.pfRead.page), b: nf(M.pfRead.mention) }) : '') + (N.x ? T.lPfDo : '') + (M.rivalName ? t(T.lPfRival) : '');
+  tySet($('#hPf'), N.x && M.rivalName ? t(T.hPfMiss, { x: N.x }) : t(T.hPfOk)); 
+  const ahead = M.rivals[0] && M.rec > M.rivals[0].count;   /* 这家店自己就是被 AI 推荐最多的 */
+  note($('#notePf'), [t(T.notePf1) + (M.pfRead.page || M.pfRead.mention ? t(T.notePfRead, { a: nf(M.pfRead.page), b: nf(M.pfRead.mention) }) : ''),
+    t(!M.rivalName ? T.notePf2Solo : ahead ? T.notePf2Ahead : T.notePf2, { n: M.pf.length }) + (N.x ? t(T.notePfDo) : '')]);
   /* 一根能点的条：一段一个按钮，宽度按个数。绿 = 有这家店，红 = 那家店有、这家没有，空心 = 两家都没有。点哪一段，下面就只看哪一种 */
   $('#pfseg').innerHTML = [['y', t(T.pfY)], ['x', t(M.rivalName ? T.pfX : T.pfXSolo)], ['z', T.pfZ]].filter(k => N[k[0]]).map((k, i) => '<button type="button" class="' + k[0] + '" data-f="' + k[0] + '" aria-pressed="' + (k[0] === first) + '" style="flex-grow:' + N[k[0]] + ';--i:' + i + '"><span>' + k[1] + '</span><b>' + N[k[0]] + '</b></button>').join('');
   chips(first, false);
@@ -537,9 +580,9 @@ function renderPf(){
   if (HR.rows.length){
     /* 同一个平台上，写错成同一个时间、正确时间也相同的几天，合成一行：周五、周六 */
     const lines = []; HR.rows.forEach(r => { const by = {}; r.diff.forEach(k => { const id = r.days[k] + '|' + HR.ref[k]; (by[id] = by[id] || { r, mine: r.days[k], right: HR.ref[k], days: [] }).days.push(dayZh(k)); }); Object.keys(by).forEach(id => lines.push(by[id])); });
-    const same = HR.rows.filter(r => !r.diff.length), nDiff = HR.rows.reduce((a, r) => a + r.diff.length, 0), tag = HR.sample ? '<span class="hrs__k" data-tip="' + esc(T.hrsSampleNote) + '">' + T.hrsSample + '</span>' : '';
+    const same = HR.rows.filter(r => !r.diff.length), nDiff = HR.rows.reduce((a, r) => a + r.diff.length, 0);
     hrs.className = 'nap hrs rise d2' + (nDiff ? ' bad' : '');
-    hrs.innerHTML = '<div class="nap__h"><i>' + (nDiff ? BANG : CHK) + '</i><div><h3>' + (nDiff ? t(T.hrsBadH, { n: nDiff }) : t(T.hrsOkH, { n: HR.rows.length })) + tag + '</h3>' + (nDiff ? '<p>' + T.hrsBadP + '</p>' : '') + '</div></div>' +
+    hrs.innerHTML = '<div class="nap__h"><i>' + (nDiff ? BANG : CHK) + '</i><div><h3>' + (nDiff ? t(T.hrsBadH, { n: nDiff }) : t(T.hrsOkH, { n: HR.rows.length })) + '</h3>' + (nDiff ? '<p>' + T.hrsBadP + '</p>' : '') + '</div></div>' +
       (nDiff ? '<ul class="hrs__list">' + lines.map((x, i) => '<li style="--i:' + i + '"><span class="hrs__n"><img class="pi" src="' + pfIcon(x.r.key) + '" alt="">' + esc(x.r.name) + '</span><b>' + x.days.join('、') + '</b><span class="hrs__v x"><small>' + T.hrsOn + '</small>' + esc(x.mine) + '</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 7l5 5-5 5"/></svg><span class="hrs__v"><small>' + T.hrsG + '</small>' + esc(x.right) + '</span></li>').join('') + '</ul>' : '') +
       (nDiff && same.length ? '<p class="hrs__rest">' + same.slice(0, 6).map(r => '<img class="pi" src="' + pfIcon(r.key) + '" alt="' + esc(r.name) + '">').join('') + t(T.hrsRest, { n: same.length }) + '</p>' : '');
   }
@@ -562,7 +605,7 @@ function projUpdate(now){
   const gain = $$('#acts .rp-act.done').reduce((a, x) => a + M.actions[+x.dataset.a].gain, 0), to = Math.min(100, M.total + gain), el = $('#projN'), from = proj, t0 = performance.now(), dur = now || RM ? 0 : 700; proj = to;
   (function f(n){ const p = dur ? Math.min(1, (n - t0) / dur) : 1; el.innerHTML = Math.round(from + (to - from) * (1 - Math.pow(1 - p, 3))) + '<small>/ 100</small>'; if (p < 1) requestAnimationFrame(f); })(t0);
   $('#projBar').style.width = (to - M.total) + '%';
-  $('#projFrom').innerHTML = gain ? t(T.projGain, { n: M.total, g: to - M.total }) : t(T.projNow, { n: M.total });
+  $('#projFrom').innerHTML = gain ? t(T.projGain, { n: M.total, g: to - M.total }) : t(NARROW.matches ? T.projNowM : T.projNow, { n: M.total });
 }
 function flyGain(from, n){
   const to = $('#projN'); if (RM || !n || !from.animate) return;
@@ -584,6 +627,7 @@ const rLinks = $$('a', rail); let rCur = -1;
 function rSet(i){
   if (i === rCur) return; rCur = i; rLinks.forEach((a, k) => a.classList.toggle('on', k === i));
   const a = rLinks[i]; if (!a){ rhl.style.opacity = 0; return; } rhl.style.opacity = ''; rhl.style.width = a.offsetWidth + 'px'; rhl.style.transform = 'translateX(' + a.offsetLeft + 'px)';
+  if (rail.scrollWidth > rail.clientWidth + 1) rail.scrollTo({ left: a.offsetLeft - (rail.clientWidth - a.offsetWidth) / 2, behavior: RM ? 'auto' : 'smooth' });   /* 手机上目录条放不下时：选中的那一格滑到中间 */
 }
 function rSpy(){
   if (view !== 'report') return; let i = -1; const line = innerHeight * .35;
@@ -594,7 +638,7 @@ function rSpy(){
 }
 addEventListener('scroll', rSpy, { passive: true });
 document.addEventListener('click', e => { const a = e.target.closest('#rail a, [data-goto]'); if (!a) return; e.preventDefault(); const el = document.getElementById(a.getAttribute('href').slice(1)); if (el) el.scrollIntoView({ behavior: RM ? 'auto' : 'smooth', block: 'start' }); });
-function sceneIn(s){ if (s.classList.contains('in')) return; s.classList.add('in'); $$('[data-io]', s).forEach(el => bio ? bio.observe(el) : blockIn(el)); $$('.ty', s).forEach(tyRun); countIn(s); if (s.id === 'r-ai') setTimeout(() => { qShow(true); qAuto(true); }, RM ? 0 : 700); if (s.id === 'r-map') setTimeout(() => $('#rmap').classList.add('ready'), RM ? 0 : 2600); }
+function sceneIn(s){ if (s.classList.contains('in')) return; s.classList.add('in'); $$('[data-io]', s).forEach(ioWatch); $$('.ty', s).forEach(tyRun); countIn(s); if (s.id === 'r-ai') setTimeout(() => { qShow(true); qAuto(true); }, RM ? 0 : 700); if (s.id === 'r-map') setTimeout(() => $('#rmap').classList.add('ready'), RM ? 0 : 2600); }
 const rio = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(en => { if (en.isIntersecting){ rio.unobserve(en.target); sceneIn(en.target); } }), { threshold: .06, rootMargin: '0px 0px -14% 0px' }) : null;
 function countIn(root){
   $$('[data-count]', root || rpEl).forEach(el => { const to = +el.dataset.count, t0 = performance.now(), dur = RM ? 0 : 1400; (function f(now){ const p = dur ? Math.min(1, (now - t0) / dur) : 1; el.textContent = nf(Math.round(to * (1 - Math.pow(1 - p, 3)))); if (p < 1) requestAnimationFrame(f); })(t0); });
@@ -602,10 +646,20 @@ function countIn(root){
 /* 一屏里靠下的小块（[data-to] 的数字）：滚到它自己才开始动，条和数字一起长 */
 function countTo(el, to, ms, delay){ if (RM){ el.textContent = nf(to); return; } setTimeout(() => { const t0 = performance.now(); (function f(now){ const p = Math.min(1, (now - t0) / ms); el.textContent = nf(Math.round(to * (1 - Math.pow(1 - p, 3)))); if (p < 1) requestAnimationFrame(f); })(t0); }, delay); }
 function blockIn(el){ el.classList.add('in'); $$('[data-to]', el).forEach((b, i) => countTo(b, +b.dataset.to, 1100, i * 90 + 200)); }
-const bio = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(en => { if (en.isIntersecting){ bio.unobserve(en.target); blockIn(en.target); } }), { threshold: .35 }) : null;
+const bio = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(en => { if (en.isIntersecting){ bio.unobserve(en.target); blockIn(en.target._io || en.target); } }), { threshold: .35 }) : null;
+/* 手机上有的块是 display:contents（自己没有盒子，观察不到），就改成观察它的第一个子元素，看到了再让整块动起来 */
+function ioWatch(el){ if (!bio) return blockIn(el); const box = el.getClientRects().length ? el : el.firstElementChild; if (!box) return blockIn(el); box._io = el; bio.observe(box); }
 const tip = $('#rpTip');
-document.addEventListener('mouseover', e => { const el = e.target.closest && e.target.closest('[data-tip]'); if (!el) return; const r = el.getBoundingClientRect(); tip.innerHTML = el.dataset.tip; tip.style.left = Math.min(innerWidth - 160, Math.max(160, r.left + r.width / 2)) + 'px'; tip.style.top = r.top + 'px'; tip.classList.add('on'); });
+function tipShow(el){
+  const r = el.getBoundingClientRect(); tip.classList.toggle('wide', el.hasAttribute('data-tipw')); tip.innerHTML = el.dataset.tip;
+  const hw = tip.offsetWidth / 2 + 8, below = r.top - tip.offsetHeight - 14 < 64;   /* 左右按提示框自己的宽度夹在屏幕里；上面放不下（会被顶栏挡住）就放到下面 */
+  tip.classList.toggle('below', below);
+  tip.style.left = Math.min(innerWidth - hw, Math.max(hw, r.left + r.width / 2)) + 'px'; tip.style.top = (below ? r.bottom : r.top) + 'px'; tip.classList.add('on');
+}
+document.addEventListener('mouseover', e => { const el = e.target.closest && e.target.closest('[data-tip]'); if (el) tipShow(el); });
 document.addEventListener('mouseout', e => { if (e.target.closest && e.target.closest('[data-tip]')) tip.classList.remove('on'); });
+/* 手机上没有「鼠标移上去」：点一下出说明，点别处收起 */
+document.addEventListener('click', e => { const el = e.target.closest && e.target.closest('[data-tip]'); if (el) tipShow(el); else tip.classList.remove('on'); });
 addEventListener('scroll', () => tip.classList.remove('on'), { passive: true });
 function toast(msg){
   let el = $('#toast'); if (!el){ el = document.createElement('div'); el.id = 'toast'; el.className = 'toast'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
@@ -622,7 +676,7 @@ function kSet(a, b){ const k = $('#rK'), w = $('#rWhen'); k.innerHTML = a; if (w
 /* 写在 index.html 里的固定文字（带 data-fx 的）换成带店名的；抬头变成「GEO Check for 店名」；页脚写上这份报告是怎么来的 */
 const HOME_TITLE = document.title;
 function fixText(){
-  $$('[data-fx]').forEach(el => { el.innerHTML = t(T.fix[el.dataset.fx]); });
+  $$('[data-fx]').forEach(el => { const k = el.dataset.fx; el.innerHTML = t((NARROW.matches && T.fix[k + 'M']) || T.fix[k]); });   /* 手机上另有说法的（「左边」→「上面」），用带 M 的那一条 */
   document.title = plain(t(T.docTitle));
   /* 抬头的小图：后台给了 store.icon 或 store.logo 就用，没有就用店的照片 */
   const pic = M.store.icon || M.store.logo || M.store.image || M.photos[0], im = $('#brandPic');
@@ -635,9 +689,11 @@ function hFit(h){
   if (!h || !h.offsetParent) return; h.style.fontSize = ''; h.classList.add('one');
   const box = h.parentElement.clientWidth, w = h.scrollWidth; if (w <= box) return;
   const base = parseFloat(getComputedStyle(h).fontSize), k = box / w;
-  if (k >= .62){ let fs = Math.floor(base * k * 10) / 10; h.style.fontSize = fs + 'px'; for (let i = 0; i < 6 && h.scrollWidth > box; i++){ fs = Math.floor(fs * .985 * 10) / 10; h.style.fontSize = fs + 'px'; } } else { h.classList.remove('one'); h.style.fontSize = Math.round(base * .78) + 'px'; }
+  if (k >= (NARROW.matches ? .84 : .62)){ let fs = Math.floor(base * k * 10) / 10; h.style.fontSize = fs + 'px'; for (let i = 0; i < 6 && h.scrollWidth > box; i++){ fs = Math.floor(fs * .985 * 10) / 10; h.style.fontSize = fs + 'px'; } } else { h.classList.remove('one'); h.style.fontSize = Math.round(base * .78) + 'px'; }
 }
-const hFitAll = () => $$('.scn h2.ty', rpEl).forEach(hFit);
+const hFitAll = () => { $$('.scn h2.ty', rpEl).forEach(hFit); $$('.rank__say', rpEl).forEach(lineFit); };
+/* 窗口在手机宽度和电脑宽度之间来回变（转屏、拖窗口）：文字、面板位置、标题大小跟着换 */
+NARROW.addEventListener('change', () => { if (view !== 'report' || !M) return; fixText(); projUpdate(true); qaDock(); cvFit(); hFitAll(); });
 function renderAll(d){
   M = build(d); fixText();
   renderCover(); renderScore(); renderQA(); renderSrc(); renderMap(); renderPf(); renderSum(); hFitAll();

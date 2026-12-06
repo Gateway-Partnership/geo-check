@@ -8,7 +8,7 @@
    店名是英文时，前后的空格会自动补上，这里不用管。 */
 window.COPY = {
   kLoading: '正在检查',
-  kReport: '为{name}定制的 AI 曝光报告',
+  kReport: '{name}的 AI 曝光报告',
   docTitle: 'GEO Check for {name}',
   phaseFind: '在 Google 地图上找这家店',
   phaseWork: '读评价、查平台、搜地图，同时问 AI',
@@ -39,14 +39,17 @@ window.COPY = {
   /* 写在 index.html 里的固定文字（带 data-fx 的那些），数据到了以后换成带店名的 */
   fix: {
     kScore: '{name}的得分',
-    kAi: '客人问 AI，AI 怎么说{name}',
-    kMap: '附近的人，在地图上搜不搜得到{name}',
-    kPf: '平台和媒体：AI 常看的地方，{name}上了没有',
+    kAi: '顾客问 AI，AI 怎么说{name}',
+    kMap: 'Google 地图搜索表现',
+    kPf: '第三方平台与媒体曝光',
     kNext: '总结和下一步',
     kPlan: '{name}先做这几件事',
     cvCap: '照片来自{name}的 Google 店铺和客人的评价',
     cvDown: '看 AI 给{name}打了几分',
     planLead: '勾一件打算做的事，看左边的分数怎么变。点开看为什么、怎么做。',
+    planLeadM: '勾一件打算做的事，看上面的分数怎么变。点开看为什么、怎么做。',   /* 带 M 的是手机上的说法：手机上分数在上面，不在左边 */
+    mapHint: '把鼠标放在地图的圆圈上，看那个路口的前 3 名。',
+    mapHintM: '点地图上的圆圈，看那个路口的前 3 名。',
     ctH: '这些事，我们可以帮{name}一起做。',
     ctP: '15 分钟，讲清楚{name}先改哪里、怎么改。',
     footL: 'GEO Check for {name}',
@@ -71,7 +74,7 @@ window.COPY = {
   dims: {
     ai:          { to: 'r-ai',  tGood: 'AI 经常推荐{name}',         tBad: 'AI 很少推荐{name}',         good: '{asked} 次提问，AI 推荐{name} {rec} 次',     bad: '{asked} 次提问，AI 只推荐{name} {rec} 次' },
     media:       { to: 'r-pf',  tGood: '美食媒体写到了{name}',       tBad: '美食媒体和论坛没写到{name}', good: '{n} 个美食媒体和论坛，{found} 个写到{name}', bad: '{n} 个美食媒体和论坛，{miss} 个没写到{name}' },
-    website:     { to: 'r-src', tGood: '官网 AI 读得懂',             tBad: '官网 AI 读不懂',             good: 'AI 回答时用到了{name}的官网',               bad: '{name}的官网，AI 一次都没用上' },
+    website:     { to: 'r-src', tGood: '官网 AI 读得懂',             tBad: '官网 AI 读不懂',             good: 'AI 回答时参考了{name}的官网',               bad: '{name}的官网，AI 一次都没有参考', badSome: '{name}的官网仅被 AI 参考了 {own} 次' },   /* badSome：被参考过、但这一项还是不及格时用；{own} 和第 3 屏是同一个数 */
     map:         { to: 'r-map', tGood: '附近的人在地图上搜得到{name}', tBad: '地图上不容易搜到{name}',   good: '{n} 个路口，{top3} 个排进地图前 3',          bad: '{n} 个路口，{out} 个排不进地图前 3' },
     platforms:   { to: 'r-pf',  tGood: '该开的平台基本都开了',       tBad: '还有平台没开',               good: '{n} 个平台，{found} 个上面有{name}',         bad: '{n} 个平台，{miss} 个上面没有{name}' },
     consistency: { to: 'r-pf',  tGood: '各平台的电话、地址都对得上', tBad: '有平台的资料对不上',         good: '核对了 {n} 处电话和地址，都对得上',          bad: '有 {bad} 处电话或地址和 Google 不一样' },
@@ -79,8 +82,17 @@ window.COPY = {
   },
 
   /* 02 AI 怎么说 */
-  hAi: '{asked} 次提问，AI 说到{name} <em class="{c}">{rec} 次</em>。',
-  lAi: '每个点是一次提问，橙色的点是 AI 推荐了{name}。点一个问题，或者点一个点，看 AI 当时怎么回答。',
+  hAi: '{asked} 次回答中，AI 推荐了{name} <em class="{c}">{rec} 次</em>。',
+  /* 标题下面的一条说明：这次测试是怎么做的。{q} 是问题个数，{asked} 是一共收到几次回答，都是后端的数；
+     {eng} 是用了哪几个 AI（ChatGPT 和 Google AI），{each} 在用了两个 AI 时是「分别」 */
+  noteAi: '我们模拟真实顾客使用 AI 找餐厅的过程，根据{name}的菜品和地理位置，设计了 <b>{q} 个</b>顾客可能会问的问题。由于 AI 每次给出的答案可能不同，我们在 {eng} 上{each}进行重复测试，共获得 <b>{asked} 次</b>回答，看看{name}有多少次被推荐给顾客。',
+  /* 鼠标移到对比那家店的头像上时的说明：为什么和它比。{lead} 是被 AI 推荐次数最多的那家店，{count} 是它被推荐几次。
+     这家店自己就是被推荐最多的那一家时，用 tipLeadAhead */
+  tipLead: '在本次测试中，{lead}是被 AI 推荐次数最多的餐厅（{count} 次）。因此，我们将它作为对比对象，看看{name}在相同的顾客搜索场景下，与 AI 最常推荐的餐厅还有多大差距。',
+  tipLeadAhead: '在本次测试中，{name}是被 AI 推荐次数最多的餐厅（{rec} 次），{lead}紧随其后（{count} 次）。因此，我们将它作为对比对象，看看{name}在相同的顾客搜索场景下领先多少。',
+  /* 问题清单上面的一句用法，和每个问题下面那行小字的开头（后台给了 why_zh 才有） */
+  lAi: '每个圆点代表一次回答，橙色表示 AI 推荐了{name}。点击任意问题或圆点，查看 AI 当时的回答。',
+  qWho: '谁会这么问',
   engRec: '推荐',
   qaAll: '看全部 {n} 个问题',
   qClsN: 'AI 推荐 <b>{rec}</b> 次', qClsQ: '{n} 个问题', qClsFoot: '每个问题问 ChatGPT 和 Google AI 各 10 遍。',
@@ -103,32 +115,36 @@ window.COPY = {
   aiVary: 'AI 每次回答都不一样。同样的问题再问一轮，推荐{name}的次数大约在 {lo}–{hi} 次之间，差几次是正常的。',
   aiVaryPlain: 'AI 每次回答都不一样。隔天再查，次数差几次是正常的。',
   /* 一对一的大数字：这家店 对 这一项的第一名 */
-  duelAi: '{asked} 次回答里，被 AI 说到的次数',
+  duelAi: '同样 {asked} 次回答，AI 各推荐了几次',
   duelUnit: '次', duelLead: '领先 {n} 次',
-  rankTitle: '被 AI 说到最多的几家店，和它们的 Google 评价', rankTitlePlain: '被 AI 说到最多的几家店',
+  rankTitle: 'AI 最常推荐的几家餐厅，和它们的 Google 评价', rankTitlePlain: 'AI 最常推荐的几家餐厅',
   /* 排行里店名下面的小标签，和排行下面那句结论（原来「口碑」那一屏并到这里了）。
      {n} 是排行里别的店有几家，{m} 是其中评价比这家店多的有几家，{big} 是评价最多的那家，{x} 是它的评价数是这家店的几倍 */
   rankTag: '{r} 分 · {n} 条评价',
-  rankRevAll: '这 {n} 家的 Google 评价都比{name}多。最多的{big}有 {bn} 条，是{name}的 <em>{x} 倍</em>。评价越多，AI 越敢推荐。',
-  rankRevSome: '这 {n} 家里，有 {m} 家的 Google 评价比{name}多。最多的{big}有 {bn} 条，是{name}的 <em>{x} 倍</em>。评价越多，AI 越敢推荐。',
+  rankRevAll: '这 {n} 家的 Google 评价都比{name}多，最多的{big}有 {bn} 条，是{name}的 <em>{x} 倍</em>。评价越多，AI 越敢推荐。',
+  rankRevSome: '这 {n} 家里有 {m} 家的 Google 评价比{name}多，最多的{big}有 {bn} 条，是{name}的 <em>{x} 倍</em>。评价越多，AI 越敢推荐。',
   rankRevLead: '{name}的 Google 评价不比这 {n} 家少。评价越多，AI 越敢推荐，这一项要守住。',
   /* 对决下面那句：{lead} 是 AI 说到最多的那家店，{pos} 是这家店在所有被说到的店里排第几 */
-  rankBehind: '同样这 {asked} 次回答，<em>{lead}被说到 {count} 次</em>，排第一；{name} {rec} 次，排第 {pos}。',
-  rankAhead: '同样这 {asked} 次回答，AI 说到{name}最多，一共 {rec} 次。',
+  rankBehind: '<em>AI 推荐最多的是{lead}，{count} 次</em>；{name} {rec} 次，排第 {pos}。',
+  rankAhead: '这 {asked} 次回答中，{name}是 AI 推荐次数最多的餐厅，共 {rec} 次。',
 
   /* 03 官网对比。{lead} 是官网被 AI 读得最多的那家店；{own} / {rival} 是 AI 读这家店 / 那家店官网的次数；
      {s1} / {s2} 是两家官网的体检总分。这些数都是后端算好的。
      标题和结论按这家店的情况选一句：一次没被读（Zero）、被读得比 {lead} 少（Less）、比 {lead} 多（Lead）、没有可比的店（Solo） */
   kSrcVs: '官网对比：{name} 对 {lead}', kSrcSolo: '{name}的官网',
-  hSrcZero: '{lead}的官网 AI 读了 {rival} 次，<em class="r">{name}的官网 0 次</em>。',
-  hSrcLess: '{lead}的官网 AI 读了 {rival} 次，<em class="r">{name}的官网只有 {own} 次</em>。',
-  hSrcLead: '{name}的官网 AI 读了 <em class="a">{own} 次</em>，比{lead}的 {rival} 次还多。',
-  hSrcSolo: 'AI 回答时，读了{name}的官网 <em class="a">{own} 次</em>。',
-  lSrc: 'AI 回答「去哪吃」之前会先上网查资料，餐厅自己的官网是它最常读的地方。下面把{name}的官网，和 AI 读得最多的{lead}的官网放在一起看。',
-  lSrcSolo: 'AI 回答「去哪吃」之前会先上网查资料，餐厅自己的官网是它最常读的地方。',
+  hSrcZero: '{lead}的官网被 AI 参考了 {rival} 次，<em class="r">而{name}一次都没有</em>。',
+  hSrcLess: '{lead}的官网被 AI 参考了 {rival} 次，<em class="r">而{name}仅有 {own} 次</em>。',
+  hSrcLead: '{name}的官网被 AI 参考了 <em class="a">{own} 次</em>，比{lead}的 {rival} 次还多。',
+  hSrcSolo: '{name}的官网被 AI 参考了 <em class="a">{own} 次</em>。',
+  /* 标题下面的一条说明，两段：为什么看官网；为什么和 {lead} 比（它是官网被 AI 参考次数最多的餐厅）。
+     这家店自己被参考得更多时第二段用 noteSrc2Lead；没有可比的店用 noteSrc2Solo */
+  noteSrc1: '官网是 AI 获取餐厅信息的重要来源，也是餐厅能够自主优化的信息渠道。但官网上有这些信息，并不意味着 AI 就能准确识别和使用。',
+  noteSrc2: '在本次测试中，{lead}是官网被 AI 参考次数最多的餐厅，因此我们选取它作为对比对象，从信息完整度、内容呈现方式和 AI 可读性等方面进行分析，找出{name}官网的优化空间，帮助 AI 更准确地了解{name}，从而增加餐厅被顾客发现和选择的机会。',
+  noteSrc2Lead: '在本次测试中，除{name}外，{lead}是官网被 AI 参考次数最多的餐厅，因此我们选取它作为对比对象，从信息完整度、内容呈现方式和 AI 可读性等方面进行分析，看看{name}官网还有哪些优化空间，帮助 AI 更准确地了解{name}，从而增加餐厅被顾客发现和选择的机会。',
+  noteSrc2Solo: '我们从信息完整度、内容呈现方式和 AI 可读性等方面分析{name}的官网，找出优化空间，帮助 AI 更准确地了解{name}，从而增加餐厅被顾客发现和选择的机会。',
   svTheirs: '{lead}的官网',
-  svReadsL: 'AI 回答时读了', svScoreL: '官网体检', svScoreU: '分',
-  svAsk: '客人问这些时读的', svMore: '等 {n} 个问题',
+  svReadsL: 'AI 回答时参考了', svScoreL: '官网体检', svScoreU: '分',
+  svAsk: '顾客问到这些问题时参考的', svMore: '等 {n} 个问题',
   svGap: '差 {n} 项', svNone: '全做到', svNull: '这次判不了',
   /* 贴在截图上的标签：后端判「没做到」的项，换一句短的说法。key 是后端 items[].key。这里没写的项，用后端给的名字 */
   svTags: {
@@ -137,9 +153,9 @@ window.COPY = {
     open: '官网打不开', https: '不是安全网址', speed: '打开太慢', bot_open: 'AI 爬虫打不开', text: '首页要等脚本才有字', facts: '首页读不到电话地址', size: '网页太大',
     viewport: '手机上看不了', og_image: '分享出去没有配图'
   },
-  svTagAll: '{n} 项全做到', svTagMore: '还有 {n} 项',
+  svTagAll: '{n} 项全做到', svTagMore: '还有 {n} 项', svTagH: '还差 {n} 项',
   /* 四个方向。key 是后端 groups[].key；n 是名字，s 是一句解释。后端加了新的方向，这里没写也能显示（用后端给的名字） */
-  svCmpH: '体检的四个方向，{name}和{lead}一个一个比', svCmpSolo: '体检的四个方向', svItems: '查了这几项',
+  svCmpH: '体检分四个方面，{name}和{lead}一项一项比', svCmpSolo: '体检分四个方面', svItems: '查了这几项',
   svGroups: {
     content: { n: '内容', s: '地址、电话、营业时间、菜单写了没有' },
     ai:      { n: '给 AI 留的资料', s: '写在网页里，专门给 AI 和 Google 读' },
@@ -150,24 +166,27 @@ window.COPY = {
   svNoShot: '还没有官网截图', svBlocked: '这个官网拦住了自动检查，这次查不了', svDown: '官网这次没打开',
   svThird: 'Google 上填的网址，不是{name}自己的官网。',
   svNoteTh: '关于{lead}的官网：',
-  svSample: '示例数据：这一屏取自新后台 12 月 1 日对这家店的检查，和这一页其余部分不是同一次测的，所以次数对不上。',
-  takeZero: 'AI 回答时读了{lead}的官网 {rival} 次，{name}的一次都没读。',
-  takeLess: 'AI 回答时读了{lead}的官网 {rival} 次，{name}的只有 {own} 次。',
-  takeZeroGood: 'AI 回答时读了{lead}的官网 {rival} 次，{name}的一次都没读。可体检下来{name} {s1} 分、{lead} {s2} 分，官网并不比它差。',
-  takeLessGood: 'AI 回答时读了{lead}的官网 {rival} 次，{name}的只有 {own} 次。可体检下来{name} {s1} 分、{lead} {s2} 分，官网并不比它差。',
-  takeLead: '{name}的官网，AI 读得比{lead}的还多。',
+  takeZero: 'AI 回答时参考了{lead}的官网 {rival} 次，{name}的一次都没有。',
+  takeLess: 'AI 回答时参考了{lead}的官网 {rival} 次，{name}的仅有 {own} 次。',
+  takeZeroGood: 'AI 回答时参考了{lead}的官网 {rival} 次，{name}的一次都没有。可体检下来{name} {s1} 分、{lead} {s2} 分，官网并不比它差。',
+  takeLessGood: 'AI 回答时参考了{lead}的官网 {rival} 次，{name}的仅有 {own} 次。可体检下来{name} {s1} 分、{lead} {s2} 分，官网并不比它差。',
+  takeLead: '{name}的官网，AI 参考的次数比{lead}的还多。',
   takeSolo: '',
   takeWeak: '还能补的是「{g}」，差 {miss} 项。',
   takeFull: '体检的每一项，{name}的官网都做到了。',
   takeGo: '看怎么改',
   siteOwn: '{name}的官网',
 
-  /* 04 地图。{lead} 是排第一次数最多的那家店 */
-  hMapAll: '{n} 个路口，{name}<em class="a">都排进了前 3</em>。',
-  hMapSome: '{n} 个路口，<em class="r">{out} 个{name}排不进前 3</em>。',
-  lMap: '我们站在{name}周围 {n} 个路口，各搜了一次 Google 地图「{kw}」。',
-  lMapLead: '排第一最多的是{lead}，{k} 个路口。',
-  lMapMine: '{name}在 {k} 个路口排第一，是最多的。',
+  /* 04 地图。{n} 是搜了几个路口，{out} 是其中几个没进前 3，{kw} 是搜的词；{lead} 是排第一次数最多的那家店，{k} 是它在几个位置排第一。都是后端的数 */
+  hMapAll: '在周边 {n} 个搜索位置中，{name}<em class="a">全部进入搜索结果前三名</em>。',
+  hMapSome: '在周边 {n} 个搜索位置中，<em class="r">{name}有 {out} 个未进入搜索结果前三名</em>。',
+  /* 标题下面的一条说明，两段。第一段后面按情况接一句「谁拿第一最多」：别家最多用 noteMapLead，这家店自己最多用 noteMapMine */
+  noteMap1: '为了了解{name}在周边潜在顾客中的曝光情况，我们选取餐厅附近的 {n} 个路口作为搜索位置，模拟顾客在 Google 地图上搜索「{kw}」的场景，并记录各家餐厅的搜索排名。',
+  noteMapLead: '其中，{lead}获得第一名的次数最多，在 {k} 个位置排名第一。',
+  noteMapMine: '其中，{name}获得第一名的次数最多，在 {k} 个位置排名第一。',
+  noteMap2: '通过这项测试，我们可以了解{name}在不同地理位置的搜索表现，以及哪些区域还有提升曝光和吸引附近顾客的机会。',
+  /* 搜索词的中文（写在英文后面的括号里）。后端给了 grid.keyword_zh 就用后端的；没给才查这张表，表里没有就只写英文 */
+  kwZh: { 'soup dumplings': '小笼包', 'dumplings': '饺子', 'noodles': '面', 'hand pulled noodles': '手拉面', 'hot pot': '火锅', 'dim sum': '点心', 'bbq': '烧烤', 'ramen': '拉面', 'sushi': '寿司' },
   cell: '路口 {i}', cellHome: '路口 {i} · {name}门口',
   cellRank: '{name}排第 <em class="{c}">{rank}</em>', cellOut: '<em class="no">没搜到{name}</em>',
   cellAria: '路口 {i}，{name}排第 {rank}', cellAriaOut: '路口 {i}，没搜到{name}',
@@ -176,12 +195,16 @@ window.COPY = {
   mapOn: 'Google 地图上的店铺',
 
   /* 05 平台。{rival} 是拿来比的那家店：AI 推荐最多的那一家 */
-  hPfMiss: '<em class="r">{x} 个平台和媒体</em>，{rival}有，{name}没有。',
-  hPfOk: '该上的平台和媒体，{name}<em class="a">基本都开了</em>。',
-  lPf: '查了 {n} 个平台和媒体。',
-  lPfRead: 'AI 回答时，读点评、外卖这类平台 {a} 次，读美食媒体和榜单 {b} 次。',
-  lPfDo: '先补红色的。',
-  lPfRival: '{rival}是 AI 推荐最多的那家店。',
+  hPfMiss: '{rival}已覆盖的 <em class="r">{x} 个平台和媒体</em>，{name}尚未覆盖。',
+  hPfOk: '主要的第三方平台和媒体，{name}<em class="a">基本都已覆盖</em>。',
+  /* 标题下面的一条说明，两段。{a} / {b} 是 AI 参考平台 / 媒体的次数，{n} 是一共查了几个平台和媒体，都是后端的数。
+     第二段：这家店自己被 AI 推荐得最多时用 notePf2Ahead，没有可比的店用 notePf2Solo；有标红的平台时后面再接 notePfDo */
+  notePf1: '除了餐厅官网，第三方平台和美食媒体也是 AI 获取餐厅信息和生成推荐的重要来源。',
+  notePfRead: '在本次测试中，AI 参考餐饮点评、外卖等平台共 {a} 次，参考美食媒体及推荐榜单共 {b} 次。',
+  notePf2: '我们选取 AI 推荐次数最多的餐厅{rival}作为对比对象，对 {n} 个平台及媒体的覆盖情况进行分析，找出{name}目前缺少的曝光渠道。',
+  notePf2Ahead: '我们选取 AI 推荐次数仅次于{name}的餐厅{rival}作为对比对象，对 {n} 个平台及媒体的覆盖情况进行分析，找出{name}目前缺少的曝光渠道。',
+  notePf2Solo: '我们对 {n} 个平台及媒体的覆盖情况进行分析，找出{name}目前缺少的曝光渠道。',
+  notePfDo: '建议优先关注下方标红的平台和媒体，增加{name}在第三方渠道的曝光机会，让 AI 和潜在顾客更容易发现{name}。',
   pfX: '{rival}有，{name}没有', pfY: '有{name}', pfZ: '两家都没有', pfXSolo: '没有{name}',
   /* 平台按类型分行，一共六类。n 是页面上显示的类名，subs 是归到这一类的后台类型（platforms.rows[].sub）。
      后台加了新的 sub、这里没写的，会单独成一行，用后台的 class 当类名 */
@@ -195,11 +218,7 @@ window.COPY = {
   ],
   pfOther: '其他',
   pfClassN: '{n} 个',
-  /* 卡片上第二行的说法。平台说「开没开」，媒体说「写没写到」。y = 有，x = 那家店有这家没有，z = 两家都没有，xSolo = 没有可比的店 */
-  chipSt: {
-    page:    { y: '已经开了', x: '还没开', z: '两家都没开', xSolo: '还没开' },
-    mention: { y: '写到了{name}', x: '还没写到{name}', z: '两家都没写到', xSolo: '还没写到{name}' }
-  },
+  /* 卡片上只写平台名字：上面那根条已经说了是哪一种，颜色也分开了（绿 = 有，红 = 那家店有这家没有，空心 = 两家都没有），不用每张卡再写一遍 */
   chipAi: 'AI 读了 {n} 次', chipTip: 'AI 回答时读了 {site} {n} 次。',
 
   /* 05 下半：资料核对 */
@@ -218,8 +237,6 @@ window.COPY = {
   hrsOn: '平台上写', hrsG: 'Google 上是',
   hrsRest: '其余 {n} 个平台和 Google 一样',
   hrsClosed: '休息', hrs24: '24 小时',
-  hrsSample: '示例数据',
-  hrsSampleNote: '后台现在只核对了电话和地址，还没有营业时间。这里先用示例数据演示，不是这家店的真实结果。',
   napDemo: '这是「资料对不上」的示例样子（网址里带了 ?demo=bad），不是这家店的真实结果。',
 
   /* 06 总结和下一步 */
@@ -230,6 +247,6 @@ window.COPY = {
   hNext: '先做这 {n} 件事，预计能到 <em class="a">{to} 分</em>。',
   hNextKeep: '现在要做的，是<em class="a">守住这个分数</em>。',
   why: '为什么', how: '怎么做', gain: '预计 +{n} 分', keep: '守住分数',
-  projNow: '{name}现在 {n} 分。勾选右边的事试试。', projGain: '{name}现在 {n} 分，做完预计多 <em>{g} 分</em>。',
+  projNow: '{name}现在 {n} 分。勾选右边的事试试。', projNowM: '{name}现在 {n} 分。勾选下面的事试试。', projGain: '{name}现在 {n} 分，做完预计多 <em>{g} 分</em>。',
   ctaToast: '这里以后接预约表单'
 };

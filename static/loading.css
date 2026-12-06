@@ -59,10 +59,10 @@ body.ld-open{overflow:hidden}
 .ld__tiles{position:absolute;inset:0;overflow:hidden;-webkit-mask-image:radial-gradient(circle,#000 40%,transparent 70%);mask-image:radial-gradient(circle,#000 40%,transparent 70%)}
 .ld__tiles img{position:absolute;max-width:none;filter:grayscale(1) sepia(.32) contrast(.84) brightness(1.07);user-select:none}
 /* 标记：镜头到位以后从上面落下来，弹一下 */
-.ld__me{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-51px 0 0 -28px;opacity:0;translate:0 -140px;transition:opacity .2s linear,translate .7s cubic-bezier(.3,1.7,.5,1);filter:drop-shadow(0 10px 10px rgba(236,96,0,.5))}
+.ld__me{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-51px 0 0 -28px;opacity:0;translate:0 -140px;transition:opacity .2s linear,translate .7s cubic-bezier(.3,1.7,.5,1);filter:drop-shadow(0 10px 10px rgba(160,40,20,.45))}
 .ld[data-map="on"] .ld__me,.ld[data-map="dim"] .ld__me,.ld[data-map="zoom"] .ld__me{opacity:1;translate:0 0}
 .ld[data-step="store"] .ld__me{transition-delay:.95s}
-.ld__me svg{width:100%;height:100%;fill:var(--accent);stroke:#fff;stroke-width:1.4}
+.ld__me svg{width:100%;height:100%;fill:#E5392B;stroke:#fff;stroke-width:1.4}   /* 红色，和报告里地图上的定位针一样 */
 .ld__me svg circle{fill:#fff;stroke:none}
 /* 标记落地以后，从它脚下一圈一圈荡开的波 */
 .ld__ring{position:absolute;left:50%;top:50%;width:0;height:0}
@@ -81,7 +81,8 @@ body.ld-open{overflow:hidden}
 .ld__pts i.t{background:var(--btn);color:#fff;box-shadow:0 0 0 5px rgba(255,119,15,.22),0 10px 22px -6px rgba(236,96,0,.8)}   /* 前 3 名 */
 .ld__pts i.m{background:#FFE2C8;color:var(--accent-ink)}                                                                   /* 第 4–20 名 */
 .ld__pts i.o::after{border-color:var(--line-2)}
-.ld__pts i.c{translate:-50% 45%}                                           /* 正中那个路口就是店的位置：名次挪到标记下面，不压住标记 */
+/* 正中那个路口就是店的位置：名次留在原位，和左右两个路口排成一行；定位针往上让一点，立在名次上面 */
+.ld__cam:has(.ld__pts.go i.c) .ld__me{translate:0 -22px}
 
 /* ---------- 每一步的画面 ---------- */
 .ld__stage{position:relative;z-index:2;flex:1;min-height:0}
@@ -306,6 +307,23 @@ body.ld-open{overflow:hidden}
   .lds__card{grid-template-columns:minmax(0,1fr)} .lds__r2{min-height:180px;order:-1}
   .ldr{flex-direction:column;gap:22px} .ldr__d{flex-direction:row;flex-wrap:wrap;width:auto} .ldr__d li.h{width:100%}
   .lda__eng{grid-template-columns:minmax(0,1fr)}
+  /* 12-05 手机版补的：两边留白收窄；「直接看报告」挪到底部正中，内容给它让出位置 */
+  .ld__top{padding:18px 18px 0} .ld__cap{font-size:16px}
+  .ld__sc{padding:16px 16px 84px}
+  .ld__skip{right:auto;left:50%;translate:-50% 0;bottom:calc(18px + env(safe-area-inset-bottom,0px));height:42px;padding:0 18px;font-size:14.5px}
+  .ld__skip:hover{translate:-50% -3px}
+  /* 第 1 步：地图和店卡都往上挪一点，店卡矮一点，下面的评分不被按钮挡住 */
+  .ld__sc--store{padding-top:calc(34vh - 30px)} .ld[data-step="store"] .ld__map{translate:-50% calc(-50% - 18vh)}
+  .lds__r2{min-height:clamp(110px,17vh,160px)} .lds__l{padding:20px 22px;gap:9px} .lds__l h2{font-size:26px} .lds__r b{font-size:32px}
+  /* 第 4 步：搜索框不超出屏幕 */
+  .ldg__s{min-width:0;width:100%;height:56px;font-size:18px;padding:0 20px 0 16px}
+  /* 第 5 步：平台图标墙一行 6 个（原来一行 10 个，右边 4 个在屏幕外面） */
+  .ldp{gap:26px} .ldp__wall{--t:calc((100vw - 94px) / 6);grid-template-columns:repeat(6,var(--t));gap:10px} .ldp__n{text-align:center}
+  .ldp__wall span i{width:22px;height:22px;right:-5px;bottom:-5px} .ldp__wall span i svg{width:12px;height:12px}
+  /* 第 6 步：问题气泡和两张卡收紧，图例不被按钮挡住 */
+  .lda{gap:18px} .lda__q{min-height:64px;padding:14px 22px;font-size:21px;border-radius:26px 26px 8px 26px}
+  .lda__eng{gap:12px} .lda__e{padding:16px 16px 18px;gap:12px;border-radius:24px} .lda__e p{font-size:18px} .lda__e img,.lda__e .gl{width:36px;height:36px}
+  .lda__cells{min-height:60px} .lda__n b{font-size:28px} .lda__lg{margin-top:-6px}
 }
 
 /* 只有一家、把握低时的「不是这家」（2026-12-04 Fyno 加） */
