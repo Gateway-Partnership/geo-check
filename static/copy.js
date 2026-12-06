@@ -83,6 +83,8 @@ window.COPY = {
   lAi: '每个点是一次提问，橙色的点是 AI 推荐了{name}。点一个问题，或者点一个点，看 AI 当时怎么回答。',
   engRec: '推荐',
   qaAll: '看全部 {n} 个问题',
+  qCls: { dish: '问你的招牌菜', cat: '问你这个品类', broad: '问得更宽一层' },
+  qClsNote: { dish: '点名要吃这道菜的客人', cat: '想吃这一类、还没定哪家的客人', broad: '还没想好吃哪一类的客人，下一步可以争取' },
   qaLess: '收起',
   tipYes: '推荐了{name}', tipNo: '没提到{name}',
   qcYes: '推荐了{name} · 排第 {pos}',

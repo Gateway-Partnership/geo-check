@@ -176,8 +176,10 @@ function build(d){
   const qs = (d.questions || []).map(q => {
     const runs = ENG.map(e => (((q.engines || {})[e[0]]) || []).filter(r => r.status === 'ok'));
     const all = runs[0].concat(runs[1]);
-    return { zh: q.text_zh || q.text, en: q.text_zh ? q.text : '', runs, asked: all.length, rec: all.filter(r => r['class'] === 'recommend').length };
+    return { zh: q.text_zh || q.text, en: q.text_zh ? q.text : '', runs, klass: q.klass || '', asked: all.length, rec: all.filter(r => r['class'] === 'recommend').length };
   }).filter(q => q.asked);
+  /* 12-06：问题分三类显示，先放老板已经站住的（招牌菜），再到品类，最后是往上一层的大类。12-06 之前的报告没有 klass，照旧不分组 */
+  if (qs.length && qs.every(q => q.klass)) qs.sort((a, b) => QCLS.indexOf(a.klass) - QCLS.indexOf(b.klass));
   const eng = ENG.map((e, i) => ({ n: qs.reduce((a, q) => a + q.runs[i].length, 0), rec: qs.reduce((a, q) => a + q.runs[i].filter(r => r['class'] === 'recommend').length, 0) }));
   const asked = eng[0].n + eng[1].n, rec = eng[0].rec + eng[1].rec;
 
@@ -326,12 +328,16 @@ function duel(box, o){
 /* ---------- 02 AI 怎么说：问题 + 点阵 + 重放回答 ---------- */
 let qSel = { q: 0, e: 0, r: 0 }, qTok = 0;
 function qPick(k){ const q = M.qs[k]; for (let e = 1; e >= 0; e--){ const r = q.runs[e].findIndex(x => x['class'] === 'recommend'); if (r >= 0) return { q: k, e, r }; } return { q: k, e: q.runs[1].length ? 1 : 0, r: 0 }; }
+const QCLS = ['dish', 'cat', 'broad'];
 function renderQA(){
-  const dense = Math.max.apply(null, M.qs.map(q => Math.max(q.runs[0].length, q.runs[1].length)).concat([0])) > 4, LIM = 8;
+  const grouped = M.qs.length > 0 && M.qs.every(q => q.klass);
+  const dense = Math.max.apply(null, M.qs.map(q => Math.max(q.runs[0].length, q.runs[1].length)).concat([0])) > 4, LIM = grouped ? 99 : 8;
+  const cls = grouped ? QCLS.map(k => { const g = M.qs.filter(q => q.klass === k); return { k, n: g.length, asked: g.reduce((a, q) => a + q.asked, 0), rec: g.reduce((a, q) => a + q.rec, 0) }; }).filter(c => c.n) : [];
+  const clsHtml = cls.length ? '<div class="qa__cls">' + cls.map(c => '<div class="qa__c qa__c--' + c.k + '"><span class="l">' + t(T.qCls[c.k]) + '</span><span class="bar"><i style="width:' + Math.max(4, Math.round(100 * c.rec / (c.asked || 1))) + '%"></i></span><span class="n"><b>' + c.rec + '</b> / ' + c.asked + ' 次</span><small>' + t(T.qClsNote[c.k]) + '</small></div>').join('') + '</div>' : '';
   tySet($('#hAi'), t(T.hAi, { asked: M.asked, rec: M.rec, c: M.rec / (M.asked || 1) < .5 ? 'r' : 'a' })); $('#lAi').innerHTML = t(T.lAi);
   const qa = $('#qa'); qa.className = 'qa' + (dense ? ' qa--dense' : '');
-  qa.innerHTML = '<div class="qa__l"><p class="qa__eng">' + ENG.map((e, i) => '<span class="' + (M.eng[i].rec ? '' : 'zero') + '"><img class="pi" src="' + ic(e[1]) + '" alt="">' + e[2] + ' ' + t(T.engRec) + ' <b>' + M.eng[i].rec + '</b> / ' + M.eng[i].n + ' 次</span>').join('') + '</p><ol class="qa__list" id="qlist">' +
-    M.qs.map((q, k) => { let n = 0; return '<li class="' + (k >= LIM ? 'more' : '') + '"><button type="button" data-q="' + k + '"><span class="t">' + esc(q.zh) + '</span>' + (q.en ? '<small>' + esc(q.en) + '</small>' : '<small></small>') + '<span class="dots">' + ENG.map((e, i) => '<span class="g"><img class="pi" src="' + ic(e[1]) + '" alt="' + e[2] + '">' + q.runs[i].map((r, j) => { const hit = r['class'] === 'recommend'; return '<i class="' + (hit ? 'y' : '') + '" data-e="' + i + '" data-r="' + j + '" style="--i:' + (k * 4 + n++) + '" data-tip="' + e[2] + ' · 第 ' + (j + 1) + ' 次 · ' + (hit ? '<b>' + t(T.tipYes) + '</b>' + (r.position ? '，排第 ' + r.position : '') : t(T.tipNo)) + '"></i>'; }).join('') + '</span>').join('') + '</span><em class="' + (q.rec ? '' : 'zero') + '">' + q.rec + ' / ' + q.asked + '</em></button></li>'; }).join('') +
+  qa.innerHTML = '<div class="qa__l"><p class="qa__eng">' + ENG.map((e, i) => '<span class="' + (M.eng[i].rec ? '' : 'zero') + '"><img class="pi" src="' + ic(e[1]) + '" alt="">' + e[2] + ' ' + t(T.engRec) + ' <b>' + M.eng[i].rec + '</b> / ' + M.eng[i].n + ' 次</span>').join('') + '</p>' + clsHtml + '<ol class="qa__list" id="qlist">' +
+    M.qs.map((q, k) => { let n = 0; return (grouped && (k === 0 || M.qs[k - 1].klass !== q.klass) ? '<li class="qa__grp">' + t(T.qCls[q.klass]) + '</li>' : '') + '<li class="' + (k >= LIM ? 'more' : '') + (q.klass === 'broad' ? ' q--broad' : '') + '"><button type="button" data-q="' + k + '"><span class="t">' + esc(q.zh) + '</span>' + (q.en ? '<small>' + esc(q.en) + '</small>' : '<small></small>') + '<span class="dots">' + ENG.map((e, i) => '<span class="g"><img class="pi" src="' + ic(e[1]) + '" alt="' + e[2] + '">' + q.runs[i].map((r, j) => { const hit = r['class'] === 'recommend'; return '<i class="' + (hit ? 'y' : '') + '" data-e="' + i + '" data-r="' + j + '" style="--i:' + (k * 4 + n++) + '" data-tip="' + e[2] + ' · 第 ' + (j + 1) + ' 次 · ' + (hit ? '<b>' + t(T.tipYes) + '</b>' + (r.position ? '，排第 ' + r.position : '') : t(T.tipNo)) + '"></i>'; }).join('') + '</span>').join('') + '</span><em class="' + (q.rec ? '' : 'zero') + '">' + q.rec + ' / ' + q.asked + '</em></button></li>'; }).join('') +
     '</ol>' + (M.qs.length > LIM ? '<button type="button" class="qa__more" id="qaMore">' + t(T.qaAll, { n: M.qs.length }) + '</button>' : '') + '</div><div class="qa__r"><div class="qc-w"><div class="qc" id="qc" aria-live="polite"></div></div></div>';
   qSel = qPick(0); qShow(false);
   /* 排行 */
