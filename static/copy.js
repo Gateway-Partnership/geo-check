@@ -96,8 +96,11 @@ window.COPY = {
   engRec: '推荐',
   qaAll: '看全部 {n} 个问题',
   qClsN: 'AI 推荐 <b>{rec}</b> 次', qClsQ: '{n} 个问题', qClsFoot: '每个问题问 ChatGPT 和 Google AI 各 10 遍。',
-  qCls: { dish: '问你的招牌菜', cat: '问你这个品类', broad: '问得更宽一层' },
-  qClsNote: { dish: '点名要吃这道菜的客人', cat: '想吃这一类、还没定哪家的客人', broad: '还没想好吃哪一类的客人，下一步可以争取' },
+  /* 12-06 ：原来的「问你的招牌菜 / 问你这个品类 / 问得更宽一层」看不懂。改成顾客怎么问，后面带一句这一类里真问过的问题当例子（{ex}） */
+  qCls: { dish: '问招牌菜', cat: '问同类餐厅', broad: '问大方向' },
+  qClsNote: { dish: '顾客想好了吃哪道菜，比如「{ex}」', cat: '顾客想吃这一类，还没定去哪家，比如「{ex}」', broad: '顾客只想好大方向，还没定吃哪一类，比如「{ex}」' },
+  /* 「我附近的…」这种问题：AI 收到的位置是这家店所在的街区。{nb} 是街区中文名 */
+  qNear: '在{name}附近问的', qNearTip: '模拟顾客人就在{name}附近（{nb}）时打开 AI 问的：AI 收到的位置是{nb}，不是全纽约。',
   qaLess: '收起',
   tipYes: '推荐了{name}', tipNo: '没提到{name}',
   qcYes: '推荐了{name} · 排第 {pos}',

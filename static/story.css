@@ -1655,3 +1655,13 @@ img.ct__qr{width:100%;height:auto;aspect-ratio:1;border:0;padding:0;border-radiu
 .ct__card .ct__ph{width:20px;height:20px;flex:none;fill:none;stroke:var(--accent-ink);stroke-width:1.8;stroke-linejoin:round}
 .ct__card li.ct__wx{font-size:13px;color:var(--muted)}
 .ct__card li.ct__wx{white-space:nowrap}
+
+/* 12-06 二轮（Fyno 加）
+   ① 联系卡：标题不再强制一行（店名长时会钻到卡片底下），改成自动换行、两行尽量一样长
+   ② 对比那块去掉首字母圆头像；「为什么和它比」的问号挪到对方店名后面
+   ③ 「我附近的…」问题后面标一句在哪问的 */
+.ct h2{white-space:normal;text-wrap:balance}
+.duel__why{display:inline-grid;place-items:center;flex:none;width:24px;height:24px;border-radius:50%;background:#fff;color:#6B4A34;font-style:normal;font-size:13px;font-weight:700;cursor:help;box-shadow:0 4px 10px -4px rgba(74,43,20,.6);transition:background-color .25s var(--ease),color .25s var(--ease)}
+.duel__why:hover,.duel__why:focus-visible{background:var(--accent);color:#fff}
+.qnear{display:inline-flex;align-items:center;gap:3px;margin-left:8px;padding:2px 8px 2px 6px;border-radius:999px;background:var(--accent-soft);color:var(--accent-ink);font-size:12px;font-weight:600;vertical-align:2px;white-space:nowrap;cursor:help}
+.qnear svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2}
