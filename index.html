@@ -9,8 +9,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Noto+Sans+SC:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="/static/story.css?v=43">
-<link rel="stylesheet" href="/static/loading.css?v=43">
+<link rel="stylesheet" href="/static/story.css?v=50">
+<link rel="stylesheet" href="/static/loading.css?v=50">
 </head>
 <body>
 <header class="top" id="top">
@@ -34,7 +34,6 @@
     <div class="aura" aria-hidden="true"><i></i><i></i><i></i><b></b></div>
     <div class="wrap hero">
       <div class="hero__copy">
-        <p class="kicker">给餐厅老板的 AI 曝光检查</p>
         <h1><span class="nw">客人问 AI</span><span class="nw">「附近哪家好吃」，</span><span class="soft"><span class="nw">AI 会说出</span><span class="nw">你的店名吗？</span></span></h1>
         <p class="lead">输入店名或官网，一分钟后告诉你：<b>AI 推不推荐你，差在哪，先改什么</b>。</p>
         <form class="ask" id="ask" novalidate>
@@ -137,7 +136,7 @@
       <section class="show" id="how">
         <div class="show__head" data-rv>
           <h2><span class="nw">1 分钟后，</span><span class="nw">你会拿到一份这样的报告</span></h2>
-          <p>一份报告 7 个部分，一分钟看完，每一部分都拿你和附近的对手比。</p>
+          <p>一共 7 个部分，一分钟就能看完。每一部分，都拿你和 AI 最常推荐的那家店比。</p>
         </div>
         <div class="show__body" id="showBody">
           <div class="toc" role="tablist" aria-label="报告内容">
@@ -250,6 +249,7 @@
       <!-- 封面：先让老板看见自己的店。左边店名和客人常提的菜，右边一张大照片 + 三张小照片 -->
       <div class="cv-stage">
       <header class="cv" id="r-cover">
+        <i class="cv__glow" aria-hidden="true"></i>   <!-- 跟着鼠标走的一团光 -->
         <div class="wrap">
           <div class="cv__l">
             <p class="rp-k"><i class="rp-spin" aria-hidden="true"></i><span id="rK">AI 曝光报告</span><span id="rWhen" aria-live="polite"></span></p>
@@ -283,7 +283,9 @@
 
       <section class="scn scn--sand" id="r-ai" data-ld="ai" data-rail="AI 怎么说">
         <div class="wrap">
-          <div class="scn__h" data-n="2"><p class="scn__k"><b>2</b><span data-fx="kAi">客人问 AI，AI 怎么说</span></p><h2 class="ty" id="hAi"></h2><p class="scn__lead" id="lAi"></p></div>
+          <div class="scn__h" data-n="2"><p class="scn__k"><b>2</b><span data-fx="kAi">顾客问 AI，AI 怎么说</span></p><h2 class="ty" id="hAi"></h2></div>
+          <!-- 一条说明：这次测试是怎么做的（问题数、回答数都是后端的数） -->
+          <div class="expl" id="noteAi"></div>
           <!-- 一对一：这家店 对 被 AI 说到最多的那家店 -->
           <div class="duel" id="duelAi" data-io hidden></div>
           <div class="qa" id="qa"></div>
@@ -293,18 +295,22 @@
 
       <section class="scn" id="r-src" data-ld="ai" data-rail="官网">
         <div class="wrap">
-          <div class="scn__h" data-n="3"><p class="scn__k"><b>3</b><span id="kSrc">官网对比</span></p><h2 class="ty" id="hSrc"></h2><p class="scn__lead" id="lSrc"></p></div>
+          <div class="scn__h" data-n="3"><p class="scn__k"><b>3</b><span id="kSrc">官网对比</span></p><h2 class="ty" id="hSrc"></h2></div>
+          <!-- 一条说明：为什么看官网、为什么和那家店比 -->
+          <div class="expl" id="noteSrc"></div>
           <!-- 官网对比：两个画出来的浏览器窗口（里面是官网截图），下面一行一行面对面比。story.js 的 renderSrc() 画 -->
           <div class="sv" id="sv"></div>
           <p class="take rise d2" id="tSrc"></p>
-          <!-- 后端的备注（比如「这几项判不了」），和「示例数据」的说明 -->
+          <!-- 后端的备注（比如「这几项判不了」） -->
           <p class="note sv__note" id="svNote" hidden></p>
         </div>
       </section>
 
-      <section class="scn scn--deep" id="r-map" data-ld="map" data-rail="地图">
+      <section class="scn scn--peach" id="r-map" data-ld="map" data-rail="地图">
         <div class="wrap">
-          <div class="scn__h" data-n="4"><p class="scn__k"><b>4</b><span data-fx="kMap">附近的人，在地图上搜不搜得到</span></p><h2 class="ty" id="hMap"></h2><p class="scn__lead" id="lMap"></p></div>
+          <div class="scn__h" data-n="4"><p class="scn__k"><b>4</b><span data-fx="kMap">Google 地图搜索表现</span></p><h2 class="ty" id="hMap"></h2></div>
+          <!-- 一条说明：这项测试是怎么做的、能看出什么 -->
+          <div class="expl" id="noteMap"></div>
           <div class="rp-mapw">
             <div class="rp-map" id="rmap"></div>
             <div class="rp-mside rise">
@@ -320,7 +326,9 @@
 
       <section class="scn" id="r-pf" data-ld="pf" data-rail="平台">
         <div class="wrap">
-          <div class="scn__h" data-n="5"><p class="scn__k"><b>5</b><span data-fx="kPf">该开的平台，开了没有</span></p><h2 class="ty" id="hPf"></h2><p class="scn__lead" id="lPf"></p></div>
+          <div class="scn__h" data-n="5"><p class="scn__k"><b>5</b><span data-fx="kPf">第三方平台与媒体曝光</span></p><h2 class="ty" id="hPf"></h2></div>
+          <!-- 一条说明：为什么看第三方平台和媒体、和谁比、先补哪些 -->
+          <div class="expl" id="notePf"></div>
           <!-- 一根能点的条：有这家店的 / 那家店有这家没有的 / 两家都没有的，各一段，宽度按个数。点哪一段，下面只看哪一种 -->
           <div class="pfx" id="pfseg" role="group" aria-label="按有没有筛选" data-skb></div>
           <div class="rp-chips" id="chips"></div>
@@ -383,10 +391,9 @@
 </div>
 
 <noscript><p style="padding:24px;text-align:center">这一页要打开 JavaScript 才能用。</p></noscript>
-<script src="/static/copy.js?v=43" defer></script>
-<script src="/static/sample-hours.js?v=43" defer></script>
-<script src="/static/sample-site-check.js?v=43" defer></script>
-<script src="/static/loading.js?v=43" defer></script>
-<script src="/static/story.js?v=43" defer></script>
+<script src="/static/copy.js?v=50" defer></script>
+<script src="/static/sample-site-check.js?v=50" defer></script>
+<script src="/static/loading.js?v=50" defer></script>
+<script src="/static/story.js?v=50" defer></script>
 </body>
 </html>

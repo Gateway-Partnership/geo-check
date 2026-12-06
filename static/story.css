@@ -663,7 +663,7 @@ body.is-report .rail{display:block;margin-inline:auto;padding:5px;border-radius:
 .qa__list button.on{background:var(--surface);box-shadow:0 14px 34px -22px rgba(74,43,20,.45)}
 .qa__list li:has(button.on),.qa__list li:has(button.on)+li{border-top-color:transparent}
 .qa.auto .qa__list button.on{position:relative}
-.qa.auto .qa__list button.on::after{content:"";position:absolute;left:18px;right:18px;bottom:5px;height:2.5px;border-radius:2px;background:var(--btn);transform-origin:left;animation:qProg 7s linear forwards}
+.qa.auto .qa__list button.on::after{content:"";position:absolute;left:18px;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none;animation:qProg 7s linear forwards}   /* 看不见的计时器：走完 7 秒自动换下一题（原来是一条橙色进度线，12-05 去掉了） */
 @keyframes qProg{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 .qa.auto:hover .qa__list button.on::after{animation-play-state:paused}
 .qa__list .t{font-size:17px;font-weight:600;line-height:1.35}
@@ -1050,8 +1050,8 @@ body.is-report{--wrap:1220px}
 .duel__s>img,.duel__s>i{flex:none;width:104px;height:104px;border-radius:50%;object-fit:cover;opacity:0;transform:scale(.6);transition:opacity .6s var(--ease),transform .8s cubic-bezier(.3,1.4,.5,1)}
 .duel.in .duel__s>img,.duel.in .duel__s>i{opacity:1;transform:none}
 .duel__s.them>i{transition-delay:.15s}
-.duel__s>img{box-shadow:0 0 0 5px #fff,0 18px 36px -14px rgba(236,96,0,.7)}
-.duel.in .duel__s>img{animation:duelGlow 2.6s ease-in-out 1s infinite}
+.duel__s.me>i{background:linear-gradient(160deg,#FF9A3D,#EC6000);color:#fff;box-shadow:0 0 0 5px #fff,0 18px 36px -14px rgba(236,96,0,.7)}   /* 这家店：橙色的首字母头像 */
+.duel.in .duel__s.me>i{animation:duelGlow 2.6s ease-in-out 1s infinite}
 @keyframes duelGlow{0%,100%{box-shadow:0 0 0 5px #fff,0 0 0 5px rgba(255,119,15,0),0 18px 36px -14px rgba(236,96,0,.7)}50%{box-shadow:0 0 0 5px #fff,0 0 0 14px rgba(255,119,15,.2),0 22px 44px -10px rgba(236,96,0,.9)}}
 .duel__s>i{display:grid;place-items:center;font-style:normal;font-family:var(--display);font-size:44px;font-weight:600;color:#FFF3E6;background:linear-gradient(160deg,#9A7A62,#5A3B26)}
 .duel__s div{display:flex;flex-direction:column;gap:6px;min-width:0}
@@ -1075,20 +1075,8 @@ body.is-report{--wrap:1220px}
 .duel.in .duel__bar i:first-child{flex-basis:var(--a)}
 .duel__n{font-family:var(--display);font-size:clamp(19px,1.9vw,25px);line-height:1.35;font-weight:600;letter-spacing:-.015em}
 .duel__n em{font-style:normal;color:var(--miss)}
-/* 地图：深色的一屏，像雷达。底图反成深色，一道橙色的光绕着店转，一圈一圈的距离线 */
-@property --ang{syntax:"<angle>";inherits:false;initial-value:0deg}
-#r-map .rp-map{background:#2A1509;box-shadow:0 50px 90px -40px rgba(0,0,0,.7),0 0 0 1px rgba(255,170,100,.16)}
-#r-map .rp-map .tl{filter:grayscale(1) invert(1) sepia(.55) saturate(1.4) brightness(.72) contrast(1.08)}
-#r-map .rp-map::after{background:radial-gradient(circle at var(--sx) var(--sy),transparent 30%,rgba(34,16,6,.62) 100%)}
-#r-map .rp-map::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;mix-blend-mode:screen;background:conic-gradient(from var(--ang) at var(--sx) var(--sy),rgba(255,140,50,0) 0deg,rgba(255,140,50,0) 290deg,rgba(255,140,50,.42) 360deg),repeating-radial-gradient(circle at var(--sx) var(--sy),transparent 0 84px,rgba(255,170,100,.2) 84px 85.5px);animation:sweep 5.5s linear infinite}
-@keyframes sweep{to{--ang:360deg}}
-#r-map .rp-pt{color:#846650}
-#r-map .rp-pt.t{color:#fff;box-shadow:0 0 0 4px rgba(255,119,15,.25),0 6px 20px rgba(255,119,15,.6)}
-#r-map .rp-pt.m{color:#A84A08}
-#r-map .rp-home{background:#fff;color:#3D2210}
-#r-map .rp-credit{background:rgba(42,21,9,.7);color:rgba(255,243,230,.7)}
-#r-map .rp-store{box-shadow:inset 0 0 0 1px rgba(255,243,230,.14)}
-@media (prefers-reduced-motion:reduce){ #r-map .rp-map::before{animation:none} .duel.in .duel__s>img{animation:none} }
+/* 地图：浅色的一屏（12-05 从深色雷达改回来）。样式在上面「04 地图」和文件最后的 r18 */
+@media (prefers-reduced-motion:reduce){ .duel.in .duel__s.me>i{animation:none} }
 /* r10-end */
 /* r11-start ============================================================
    第 3 屏「官网对比」。两个画出来的浏览器窗口（截图上贴着没做到的几项）+ 窗口下面的大数字和圆环
@@ -1099,8 +1087,8 @@ body.is-report{--wrap:1220px}
 .sv.solo .sv__top,.sv.solo .sv__sts{grid-template-columns:minmax(0,640px)}
 .sv__f{min-width:0;margin:0}
 .sv .av{flex:none;width:36px;height:36px;border-radius:50%;object-fit:cover}
-.sv img.av{box-shadow:0 0 0 2.5px #fff,0 4px 12px -4px rgba(236,96,0,.7)}
 .sv i.av{display:grid;place-items:center;font-style:normal;font-family:var(--display);font-size:16px;font-weight:600;color:#FFF3E6;background:linear-gradient(160deg,#9A7A62,#5A3B26)}
+.sv i.av.me{background:linear-gradient(160deg,#FF9A3D,#EC6000);color:#fff;box-shadow:0 0 0 2.5px #fff,0 4px 12px -4px rgba(236,96,0,.7)}   /* 这家店：橙色的首字母头像 */
 /* 浏览器窗口：进场时从下面立起来；这家店的窗口有一圈橙色的边 */
 .sv__win{display:block;border-radius:20px;overflow:hidden;background:#fff;color:inherit;text-decoration:none;box-shadow:0 36px 70px -34px rgba(74,43,20,.55),0 0 0 1px var(--line);transform:perspective(1300px) rotateX(9deg) translateY(26px) scale(.97);transform-origin:50% 100%;opacity:0;transition:transform 1s var(--ease),opacity .7s var(--ease),box-shadow .35s}
 .scn.in .sv__win{transform:none;opacity:1}
@@ -1127,20 +1115,30 @@ a.sv__win:hover .sv__bar svg{stroke:var(--accent);transform:translate(2px,-2px)}
 .scn.in .sv__scan{animation:svScan 1.7s var(--io) .7s 1 both}
 .sv__f.them .sv__scan{animation-delay:.95s}
 @keyframes svScan{0%{top:-34%;opacity:1}85%{opacity:1}100%{top:100%;opacity:0}}
-/* 光扫完以后，「没做到」的几项一张一张贴上来 */
-.sv__tags{position:absolute;inset:0;pointer-events:none}
-.sv__tag{position:absolute;display:inline-flex;align-items:center;gap:7px;max-width:82%;padding:7px 14px 7px 8px;border-radius:999px;background:#fff;color:var(--miss);font-size:13.5px;font-weight:600;line-height:1.3;white-space:nowrap;box-shadow:0 12px 26px -8px rgba(74,43,20,.6),inset 0 0 0 1.5px color-mix(in srgb,var(--miss) 40%,transparent);pointer-events:auto;opacity:0;transform:translateY(10px) scale(.6) rotate(var(--r,0deg));transition:opacity .35s var(--ease),transform .6s cubic-bezier(.3,1.5,.5,1);transition-delay:calc(var(--i) * 150ms + 2.3s)}
-.scn.in .sv__tag{opacity:1;transform:rotate(var(--r,0deg))}
-.sv__tag svg{flex:none;width:19px;height:19px;padding:4px;border-radius:50%;background:var(--miss);fill:none;stroke:#fff;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}
-.sv__tag:hover{transform:rotate(0deg) scale(1.06)!important;transition-delay:0s}
-.sv__tag.p0{right:14px;top:16px;--r:2deg} .sv__tag.p1{left:14px;top:37%;--r:-2deg} .sv__tag.p2{right:20px;top:60%;--r:1.5deg} .sv__tag.p3{left:20px;top:63%;--r:-1.5deg} .sv__tag.p4{right:14px;bottom:14px;--r:2deg} .sv__tag.p5{left:14px;bottom:14px}
-.sv__tag.more{color:var(--ink-2);box-shadow:0 12px 26px -8px rgba(74,43,20,.6);padding-left:14px}
-.sv__f.them .sv__tag{color:#6B4A34;box-shadow:0 12px 26px -8px rgba(74,43,20,.6),inset 0 0 0 1.5px rgba(107,74,52,.3);transition-delay:calc(var(--i) * 150ms + 2.6s)}
+/* 光扫完以后，截图左下角升起一个小标「还差 N 项」。点一下展开成小卡（.open），里面一条一条列出「没做到」的几项；再点一下收回去 */
+.sv__miss{position:absolute;left:14px;bottom:14px;display:flex;flex-direction:column;max-width:calc(100% - 28px);border-radius:20px;background:rgba(255,255,255,.95);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 14px 30px -12px rgba(74,43,20,.65),inset 0 0 0 1px rgba(255,255,255,.7);color:var(--miss);cursor:pointer;-webkit-user-select:none;user-select:none;opacity:0;transform:translateY(16px);transition:opacity .5s var(--ease) 2.3s,transform .7s var(--ease) 2.3s,box-shadow .3s var(--ease),translate .3s var(--ease)}
+.scn.in .sv__miss{opacity:1;transform:none}
+.sv__miss:hover{translate:0 -2px;box-shadow:0 20px 36px -12px rgba(74,43,20,.7),inset 0 0 0 1px rgba(255,255,255,.7)}
+.sv__miss:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.sv__miss>b{display:flex;align-items:center;gap:8px;padding:10px 12px 10px 14px;font-size:13.5px;font-weight:600;line-height:1.3;white-space:nowrap}
+.sv__miss>b::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:currentColor}
+.sv__miss .sv__cv{flex:none;width:16px;height:16px;margin-left:auto;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;opacity:.65;transition:transform .45s var(--ease)}
+.sv__miss.open .sv__cv{transform:rotate(180deg)}
+/* 收着的时候里面那几条高和宽都是 0；展开时一起长出来 */
+.sv__ml{display:flex;flex-direction:column;gap:8px;max-width:0;max-height:0;padding:0 18px 0 14px;overflow:hidden;opacity:0;transition:max-width .5s var(--ease),max-height .5s var(--ease),padding .5s var(--ease),opacity .25s var(--ease)}
+.sv__miss.open .sv__ml{max-width:380px;max-height:170px;padding:2px 18px 14px 14px;opacity:1;transition:max-width .5s var(--ease),max-height .5s var(--ease),padding .5s var(--ease),opacity .4s var(--ease) .12s}
+.sv__tag{display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600;line-height:1.3;white-space:nowrap;opacity:0;transform:translateX(-8px);transition:opacity .25s var(--ease),transform .25s var(--ease)}
+.sv__miss.open .sv__tag{opacity:1;transform:none;transition:opacity .4s var(--ease),transform .5s var(--ease);transition-delay:calc(var(--i) * 70ms + 160ms)}
+.sv__tag svg{flex:none;width:18px;height:18px;padding:4px;border-radius:50%;background:currentColor;fill:none;stroke:#fff;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}
+.sv__ml>em{padding-left:26px;font-style:normal;font-size:12.5px;font-weight:500;color:var(--muted)}
+.sv__f.them .sv__miss{color:#6B4A34;transition-delay:2.6s,2.6s,0s,0s}
 .sv__f.them .sv__tag svg{background:#8E6E57}
-.sv__tag.ok{left:50%;top:50%;right:auto;padding:10px 18px 10px 10px;font-size:15px;color:var(--good);box-shadow:0 14px 30px -8px rgba(27,115,85,.55),inset 0 0 0 1.5px color-mix(in srgb,var(--good) 40%,transparent);transform:translate(-50%,-30%) scale(.6)}
-.scn.in .sv__tag.ok{transform:translate(-50%,-50%)}
-.sv__tag.ok svg{background:var(--good);stroke-width:3}
-.sv__f.them .sv__tag.ok{color:var(--good)} .sv__f.them .sv__tag.ok svg{background:var(--good)}
+/* 一项都不差：绿色的「N 项全做到」，点不开 */
+.sv__miss.ok,.sv__f.them .sv__miss.ok{color:var(--good);cursor:default}
+.sv__miss.ok:hover{translate:none}
+.sv__miss.ok>b{padding:10px 16px 10px 10px;font-size:14.5px}
+.sv__miss.ok>b::before{display:none}
+.sv__miss.ok svg{flex:none;width:20px;height:20px;padding:4px;border-radius:50%;background:var(--good);fill:none;stroke:#fff;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
 /* 窗口下面：谁的官网、AI 读了几次（大数字）、体检总分（圆环） */
 .sv__sts{align-items:start;margin-top:-4px}
 .sv__st{grid-column:1;min-width:0}
@@ -1205,7 +1203,7 @@ a.sv__win:hover .sv__bar svg{stroke:var(--accent);transform:translate(2px,-2px)}
 .sv__pl li i.u{color:var(--muted)}
 .sv__note{display:flex;flex-direction:column;gap:4px;margin-top:-28px}
 .sv__note[hidden]{display:none}
-@media (prefers-reduced-motion:reduce){ .scn.in .sv__film,.scn.in .sv__scan{animation:none} .sv__tag{transition-delay:0s!important} }
+@media (prefers-reduced-motion:reduce){ .scn.in .sv__film,.scn.in .sv__scan{animation:none} .sv__tag,.sv__miss{transition-delay:0s!important} }
 /* r11-end */
 /* r13-start ============================================================
    平台那一屏：一根能点的条（代替原来只能看的比例条 + 筛选按钮），下面按类型一类一行
@@ -1277,3 +1275,57 @@ a.brand{color:inherit;text-decoration:none;cursor:pointer}
   .mq{flex-wrap:wrap;width:auto;justify-content:center}
   .mq .dup{display:none}
 }
+
+/* r18-start ============================================================
+   12-05 的一轮：封面的鼠标跟随光、标题下面的一条说明、地图上的定位针、平台卡只写名字、结论排成一行
+   ===================================================================== */
+/* 封面：一团橙色的光跟着鼠标走。位置是 story.js 写进来的 --mx / --my；鼠标不在封面上时淡一些 */
+.cv__glow{position:absolute;left:-300px;top:-300px;z-index:0;width:600px;height:600px;border-radius:50%;pointer-events:none;background:radial-gradient(circle,rgba(255,122,24,.5) 0,rgba(255,150,64,.26) 38%,rgba(255,170,90,0) 70%);filter:blur(30px);opacity:.5;transform:translate(var(--mx,66vw),var(--my,320px));transition:transform .8s cubic-bezier(.2,.7,.2,1),opacity .6s var(--ease)}
+.cv.lit .cv__glow{opacity:1}
+
+/* 标题下面的一条说明（02 到 05）：左边一个小图标，右边一段或两段话。
+   类名是 .expl，不要叫 .note：.note 是原来就有的小字备注（预计得分下面、地图右侧都在用），撞名会把那两处挤坏 */
+.expl{display:flex;align-items:flex-start;gap:16px;margin-top:-20px;padding:20px 26px 20px 20px;border-radius:22px;background:color-mix(in srgb,var(--surface) 78%,transparent);box-shadow:inset 0 0 0 1px var(--line),0 18px 40px -32px rgba(74,43,20,.5);opacity:0;transform:translateY(14px);transition:opacity .7s var(--ease) .35s,transform .8s var(--ease) .35s}
+.expl:empty{display:none}
+.scn.in .expl{opacity:1;transform:none}
+.expl>i{flex:none;display:grid;place-items:center;width:34px;height:34px;margin-top:1px;border-radius:11px;background:var(--accent-soft);color:var(--accent-ink)}
+.expl svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.expl>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
+.expl p{font-size:16px;line-height:1.75;color:var(--ink-2);text-wrap:pretty}
+.expl b{font-weight:600;color:var(--ink)}
+#r-src .expl,#r-pf .expl{background:var(--tile);box-shadow:none}   /* 这两屏底色是白的，用浅米色才分得开 */
+
+/* 对比那家店的头像：鼠标移上去说明为什么和它比。右下角一个小问号提示「这里可以看」 */
+.duel__s>i.q{position:relative;cursor:help}
+.duel__s>i.q::after{content:"?";position:absolute;right:-2px;bottom:-2px;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#fff;color:#6B4A34;font-size:16px;font-weight:700;box-shadow:0 6px 14px -6px rgba(74,43,20,.7);transition:background-color .25s var(--ease),color .25s var(--ease),transform .35s cubic-bezier(.3,1.5,.5,1)}
+.duel__s>i.q:hover::after{background:var(--accent);color:#fff;transform:scale(1.12)}
+.rp-tip.wide{width:max-content;max-width:400px;padding:14px 18px;font-size:14px;line-height:1.65}
+
+/* 问题清单上面的一句用法；每个问题下面写「谁会这么问」 */
+.qa__hint{padding:0 18px 14px;font-size:14px;line-height:1.5;color:var(--muted)}
+.qa__list small b{margin-right:8px;padding:2px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent-ink);font-size:12px;font-weight:600}
+
+/* 地图：店的位置插一枚定位针，针尖落在店的坐标上。门口那个路口的圆圈就在这里，针立在圆圈上面（.over），不压住名次 */
+.rp-pin{position:absolute;z-index:4;width:38px;height:50px;margin:-50px 0 0 -19px;pointer-events:none;opacity:0;transform-origin:50% 100%;filter:drop-shadow(0 8px 7px rgba(140,30,10,.42))}
+.rp-pin.over{margin-top:-74px}
+.rp-pin svg{display:block;width:100%;height:100%;overflow:visible}
+.rp-pin path{fill:var(--pin,#E5392B);stroke:#fff;stroke-width:2.6;stroke-linejoin:round}   /* 红色：和橙色的名次圆圈分开，一眼看出哪个是店 */
+.rp-pin circle{fill:#fff}
+.scn.in .rp-pin{animation:pinDrop .8s cubic-bezier(.3,1.5,.5,1) 2s both,pinBob 2.8s ease-in-out 3s infinite}
+@keyframes pinDrop{0%{opacity:0;transform:translateY(-54px) scale(.6)}55%{opacity:1}100%{opacity:1;transform:none}}
+@keyframes pinBob{50%{transform:translateY(-6px)}}
+.rp-home.up{transform:translate(-50%,calc(-100% - 86px))}   /* 标签在上面的时候，让开那枚针 */
+
+/* 平台卡：只有图标和名字，一行 */
+.rp-chip{padding:12px 14px}
+.rp-chip>b{min-width:0;flex:1}
+.rp-chip.x{box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--miss) 26%,transparent)}
+
+/* 排行下面的结论：排成一行（story.js 的 lineFit 负责把字缩到刚好）；实在放不下才换行，两行一样长 */
+.rank__say span{flex:1;min-width:0;text-wrap:balance}
+.rank__say.one span{white-space:nowrap;overflow:hidden}
+.rank__say.one{align-items:center}
+.rank__say.one svg{margin-top:0}
+
+@media (prefers-reduced-motion:reduce){ .rp-pin{opacity:1} .cv__glow{display:none} }
+/* r18-end */
