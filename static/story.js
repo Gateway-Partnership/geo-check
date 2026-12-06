@@ -9,6 +9,7 @@
 'use strict';
 const $ = s => document.querySelector(s), $$ = (s, r) => [...(r || document).querySelectorAll(s)];
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const NARROW = matchMedia('(max-width: 900px)');   /* 手机和平板竖屏的宽度。和 story.css 最后 r22 那一段的 900px 是同一个数 */
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const ic = k => '/static/assets/pf/' + k + '.png';
 const EX_KEY = 'baonoodlehouse.com';
@@ -265,8 +266,10 @@ const phs = $$('.rp-ph'), lb = $('#lb'), lbImg = $('#lbImg');
 /* 封面钉在原地，得分那一屏滑上来盖住它；往下滚的时候封面稍微缩小、变淡 */
 const cv = $('#r-cover'); let cvH = 1;
 function cvFit(){ cvH = cv.offsetHeight || 1; cv.style.setProperty('--cv-top', Math.min(0, innerHeight - cvH) + 'px'); cvScroll(); }
-function cvScroll(){ if (view !== 'report' || RM) return; cv.style.setProperty('--cvp', Math.max(0, Math.min(1, scrollY / (cvH * .85))).toFixed(3)); }
+function cvScroll(){ if (view !== 'report' || RM) return; const lead = Math.max(0, cvH - innerHeight);   /* 封面比屏幕高出来的那一截（手机上）：这一截滚完、封面钉住以后才开始缩小变淡 */
+  cv.style.setProperty('--cvp', Math.max(0, Math.min(1, (scrollY - lead) / ((cvH - lead) * .85))).toFixed(3)); }
 addEventListener('scroll', cvScroll, { passive: true }); addEventListener('resize', cvFit);
+if ('ResizeObserver' in window) new ResizeObserver(cvFit).observe(cv);   /* 照片、评价后到，封面会变高：高度一变就重新量 */
 /* 大照片跟着鼠标微微倾斜，高光也跟着走；小照片和评分反方向动一点，有前后层次 */
 const cvR = $('.cv__r');
 if (!RM){
@@ -362,9 +365,14 @@ function renderQA(){
   $('#rank').innerHTML = '<h3>' + (others.length ? T.rankTitle : T.rankTitlePlain) + '</h3><div class="rank__rows">' + rows.map((r, i) => '<div class="' + (r[2] ? 'me' : '') + '"><span><em>' + esc(r[0]) + '</em>' + tag(r) + '</span><i style="--w:' + Math.max(2, Math.round(r[1] / max * 100)) + '%;--i:' + i + '"></i><b data-to="' + r[1] + '">0</b></div>').join('') + '</div>' + (rev ? '<p class="rank__say">' + STAR + '<span>' + rev + '</span></p>' : '');
   $('#rank').classList.remove('in');
 }
+/* 手机上：重放回答的那块面板挪到选中的那个问题下面，像手风琴一样在原地展开；电脑上还在右边 */
+function qaDock(){
+  const r = $('#qa .qa__r'), on = $('#qlist button.on'); if (!r) return;
+  const host = NARROW.matches && on ? on.parentElement : $('#qa'); if (r.parentElement !== host) host.appendChild(r);
+}
 async function qShow(anim){
   const tok = ++qTok, q = M.qs[qSel.q], run = q.runs[qSel.e][qSel.r], e = ENG[qSel.e], qc = $('#qc'); if (!run) return;
-  $$('#qlist button').forEach(b => b.classList.toggle('on', +b.dataset.q === qSel.q));
+  $$('#qlist button').forEach(b => b.classList.toggle('on', +b.dataset.q === qSel.q)); qaDock();
   $$('#qlist .dots i').forEach(i => i.classList.toggle('sel', +i.closest('button').dataset.q === qSel.q && +i.dataset.e === qSel.e && +i.dataset.r === qSel.r));
   const hit = run['class'] === 'recommend', names = run.names || [], pos = hit ? (run.position || 0) : 0;
   let show = names.slice(0, 6).map((n, i) => [i + 1, n]); if (pos > 6) show = show.slice(0, 5).concat([[pos, names[pos - 1]]]);
@@ -391,9 +399,14 @@ function qAuto(on){ qAutoTok++; $('#qa').classList.toggle('auto', !!on && !RM &&
 $('#qa').addEventListener('animationend', e => { if (e.animationName === 'qProg') qNext(qAutoTok); });
 $('#qa').addEventListener('click', e => {
   qAuto(false);
-  const more = e.target.closest('#qaMore'); if (more){ const on = $('#qa').classList.toggle('all'); more.textContent = on ? T.qaLess : t(T.qaAll, { n: M.qs.length }); return; }
+  const more = e.target.closest('#qaMore'); if (more){ const on = $('#qa').classList.toggle('all'); more.textContent = on ? T.qaLess : t(T.qaAll, { n: M.qs.length });
+    const cur = $('#qlist button.on'); if (!on && NARROW.matches && cur && !cur.offsetParent){ qSel = qPick(0); qShow(false); }   /* 手机上收起时，选中的那一题被收走了：回到第一题 */
+    return; }
   const dot = e.target.closest('.dots i'), b = e.target.closest('#qlist button'); if (!b) return;
+  const y0 = b.getBoundingClientRect().top;
   qSel = dot ? { q: +b.dataset.q, e: +dot.dataset.e, r: +dot.dataset.r } : qPick(+b.dataset.q); qShow(true);
+  /* 手机上：上面那一题的面板收走以后，点的这一题会往上跳。把页面跟着挪同样的距离，手指下面还是这一题 */
+  if (NARROW.matches){ const dy = b.getBoundingClientRect().top - y0; if (dy) scrollBy({ top: dy, behavior: 'instant' }); }
 });
 
 /* ---------- 03 官网对比 ----------
@@ -464,10 +477,15 @@ function renderSrc(){
 
 }
 /* 四个方向的牌：鼠标移到哪张，哪张展开（点一下、用键盘选中也行） */
-function svOpen(p){ if (!p || p.classList.contains('on')) return; $$('#sv .sv__p').forEach(x => { const on = x === p; x.classList.toggle('on', on); x.setAttribute('aria-expanded', String(on)); }); }
+function svOpen(p){ if (!p || p.classList.contains('on')) return; const y0 = p.getBoundingClientRect().top;
+  $$('#sv .sv__p').forEach(x => { const on = x === p; x.classList.toggle('on', on); x.setAttribute('aria-expanded', String(on)); });
+  /* 手机上四条竖着排：上面那条收起来，点的这条会往上跳，页面跟着挪回来 */
+  if (NARROW.matches){ const dy = p.getBoundingClientRect().top - y0; if (dy) scrollBy({ top: dy, behavior: 'instant' }); } }
 ['mouseover', 'click', 'focusin'].forEach(ev => $('#sv').addEventListener(ev, e => svOpen(e.target.closest('.sv__p'))));
 /* 截图左下角的小标：点一下展开 / 收起。它在窗口那个链接里面，所以要拦住，不然会跳去官网 */
-function svMiss(e){ const m = e.target.closest('.sv__miss'); if (!m) return; e.preventDefault(); if (m.classList.contains('ok')) return; m.setAttribute('aria-expanded', String(m.classList.toggle('open'))); }
+function svMiss(e){ const m = e.target.closest('.sv__miss'); if (!m) return; e.preventDefault(); if (m.classList.contains('ok')) return;
+  if (m.classList.contains('open') && e.target.closest('.sv__tag')) return;   /* 展开以后点里面的某一条：是看那一条的说明（手机上只能点），不收起 */
+  m.setAttribute('aria-expanded', String(m.classList.toggle('open'))); }
 $('#sv').addEventListener('click', svMiss);
 $('#sv').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('sv__miss')) svMiss(e); });
 
@@ -577,7 +595,7 @@ function projUpdate(now){
   const gain = $$('#acts .rp-act.done').reduce((a, x) => a + M.actions[+x.dataset.a].gain, 0), to = Math.min(100, M.total + gain), el = $('#projN'), from = proj, t0 = performance.now(), dur = now || RM ? 0 : 700; proj = to;
   (function f(n){ const p = dur ? Math.min(1, (n - t0) / dur) : 1; el.innerHTML = Math.round(from + (to - from) * (1 - Math.pow(1 - p, 3))) + '<small>/ 100</small>'; if (p < 1) requestAnimationFrame(f); })(t0);
   $('#projBar').style.width = (to - M.total) + '%';
-  $('#projFrom').innerHTML = gain ? t(T.projGain, { n: M.total, g: to - M.total }) : t(T.projNow, { n: M.total });
+  $('#projFrom').innerHTML = gain ? t(T.projGain, { n: M.total, g: to - M.total }) : t(NARROW.matches ? T.projNowM : T.projNow, { n: M.total });
 }
 function flyGain(from, n){
   const to = $('#projN'); if (RM || !n || !from.animate) return;
@@ -599,6 +617,7 @@ const rLinks = $$('a', rail); let rCur = -1;
 function rSet(i){
   if (i === rCur) return; rCur = i; rLinks.forEach((a, k) => a.classList.toggle('on', k === i));
   const a = rLinks[i]; if (!a){ rhl.style.opacity = 0; return; } rhl.style.opacity = ''; rhl.style.width = a.offsetWidth + 'px'; rhl.style.transform = 'translateX(' + a.offsetLeft + 'px)';
+  if (rail.scrollWidth > rail.clientWidth + 1) rail.scrollTo({ left: a.offsetLeft - (rail.clientWidth - a.offsetWidth) / 2, behavior: RM ? 'auto' : 'smooth' });   /* 手机上目录条放不下时：选中的那一格滑到中间 */
 }
 function rSpy(){
   if (view !== 'report') return; let i = -1; const line = innerHeight * .35;
@@ -609,7 +628,7 @@ function rSpy(){
 }
 addEventListener('scroll', rSpy, { passive: true });
 document.addEventListener('click', e => { const a = e.target.closest('#rail a, [data-goto]'); if (!a) return; e.preventDefault(); const el = document.getElementById(a.getAttribute('href').slice(1)); if (el) el.scrollIntoView({ behavior: RM ? 'auto' : 'smooth', block: 'start' }); });
-function sceneIn(s){ if (s.classList.contains('in')) return; s.classList.add('in'); $$('[data-io]', s).forEach(el => bio ? bio.observe(el) : blockIn(el)); $$('.ty', s).forEach(tyRun); countIn(s); if (s.id === 'r-ai') setTimeout(() => { qShow(true); qAuto(true); }, RM ? 0 : 700); if (s.id === 'r-map') setTimeout(() => $('#rmap').classList.add('ready'), RM ? 0 : 2600); }
+function sceneIn(s){ if (s.classList.contains('in')) return; s.classList.add('in'); $$('[data-io]', s).forEach(ioWatch); $$('.ty', s).forEach(tyRun); countIn(s); if (s.id === 'r-ai') setTimeout(() => { qShow(true); qAuto(true); }, RM ? 0 : 700); if (s.id === 'r-map') setTimeout(() => $('#rmap').classList.add('ready'), RM ? 0 : 2600); }
 const rio = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(en => { if (en.isIntersecting){ rio.unobserve(en.target); sceneIn(en.target); } }), { threshold: .06, rootMargin: '0px 0px -14% 0px' }) : null;
 function countIn(root){
   $$('[data-count]', root || rpEl).forEach(el => { const to = +el.dataset.count, t0 = performance.now(), dur = RM ? 0 : 1400; (function f(now){ const p = dur ? Math.min(1, (now - t0) / dur) : 1; el.textContent = nf(Math.round(to * (1 - Math.pow(1 - p, 3)))); if (p < 1) requestAnimationFrame(f); })(t0); });
@@ -617,10 +636,20 @@ function countIn(root){
 /* 一屏里靠下的小块（[data-to] 的数字）：滚到它自己才开始动，条和数字一起长 */
 function countTo(el, to, ms, delay){ if (RM){ el.textContent = nf(to); return; } setTimeout(() => { const t0 = performance.now(); (function f(now){ const p = Math.min(1, (now - t0) / ms); el.textContent = nf(Math.round(to * (1 - Math.pow(1 - p, 3)))); if (p < 1) requestAnimationFrame(f); })(t0); }, delay); }
 function blockIn(el){ el.classList.add('in'); $$('[data-to]', el).forEach((b, i) => countTo(b, +b.dataset.to, 1100, i * 90 + 200)); }
-const bio = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(en => { if (en.isIntersecting){ bio.unobserve(en.target); blockIn(en.target); } }), { threshold: .35 }) : null;
+const bio = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(en => { if (en.isIntersecting){ bio.unobserve(en.target); blockIn(en.target._io || en.target); } }), { threshold: .35 }) : null;
+/* 手机上有的块是 display:contents（自己没有盒子，观察不到），就改成观察它的第一个子元素，看到了再让整块动起来 */
+function ioWatch(el){ if (!bio) return blockIn(el); const box = el.getClientRects().length ? el : el.firstElementChild; if (!box) return blockIn(el); box._io = el; bio.observe(box); }
 const tip = $('#rpTip');
-document.addEventListener('mouseover', e => { const el = e.target.closest && e.target.closest('[data-tip]'); if (!el) return; const r = el.getBoundingClientRect(); const wide = el.hasAttribute('data-tipw'), hw = wide ? 210 : 160; tip.classList.toggle('wide', wide); tip.innerHTML = el.dataset.tip; tip.style.left = Math.min(innerWidth - hw, Math.max(hw, r.left + r.width / 2)) + 'px'; tip.style.top = r.top + 'px'; tip.classList.add('on'); });
+function tipShow(el){
+  const r = el.getBoundingClientRect(); tip.classList.toggle('wide', el.hasAttribute('data-tipw')); tip.innerHTML = el.dataset.tip;
+  const hw = tip.offsetWidth / 2 + 8, below = r.top - tip.offsetHeight - 14 < 64;   /* 左右按提示框自己的宽度夹在屏幕里；上面放不下（会被顶栏挡住）就放到下面 */
+  tip.classList.toggle('below', below);
+  tip.style.left = Math.min(innerWidth - hw, Math.max(hw, r.left + r.width / 2)) + 'px'; tip.style.top = (below ? r.bottom : r.top) + 'px'; tip.classList.add('on');
+}
+document.addEventListener('mouseover', e => { const el = e.target.closest && e.target.closest('[data-tip]'); if (el) tipShow(el); });
 document.addEventListener('mouseout', e => { if (e.target.closest && e.target.closest('[data-tip]')) tip.classList.remove('on'); });
+/* 手机上没有「鼠标移上去」：点一下出说明，点别处收起 */
+document.addEventListener('click', e => { const el = e.target.closest && e.target.closest('[data-tip]'); if (el) tipShow(el); else tip.classList.remove('on'); });
 addEventListener('scroll', () => tip.classList.remove('on'), { passive: true });
 function toast(msg){
   let el = $('#toast'); if (!el){ el = document.createElement('div'); el.id = 'toast'; el.className = 'toast'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
@@ -637,7 +666,7 @@ function kSet(a, b){ const k = $('#rK'), w = $('#rWhen'); k.innerHTML = a; if (w
 /* 写在 index.html 里的固定文字（带 data-fx 的）换成带店名的；抬头变成「GEO Check for 店名」；页脚写上这份报告是怎么来的 */
 const HOME_TITLE = document.title;
 function fixText(){
-  $$('[data-fx]').forEach(el => { el.innerHTML = t(T.fix[el.dataset.fx]); });
+  $$('[data-fx]').forEach(el => { const k = el.dataset.fx; el.innerHTML = t((NARROW.matches && T.fix[k + 'M']) || T.fix[k]); });   /* 手机上另有说法的（「左边」→「上面」），用带 M 的那一条 */
   document.title = plain(t(T.docTitle));
   /* 抬头的小图：后台给了 store.icon 或 store.logo 就用，没有就用店的照片 */
   const pic = M.store.icon || M.store.logo || M.store.image || M.photos[0], im = $('#brandPic');
@@ -650,9 +679,11 @@ function hFit(h){
   if (!h || !h.offsetParent) return; h.style.fontSize = ''; h.classList.add('one');
   const box = h.parentElement.clientWidth, w = h.scrollWidth; if (w <= box) return;
   const base = parseFloat(getComputedStyle(h).fontSize), k = box / w;
-  if (k >= .62){ let fs = Math.floor(base * k * 10) / 10; h.style.fontSize = fs + 'px'; for (let i = 0; i < 6 && h.scrollWidth > box; i++){ fs = Math.floor(fs * .985 * 10) / 10; h.style.fontSize = fs + 'px'; } } else { h.classList.remove('one'); h.style.fontSize = Math.round(base * .78) + 'px'; }
+  if (k >= (NARROW.matches ? .84 : .62)){ let fs = Math.floor(base * k * 10) / 10; h.style.fontSize = fs + 'px'; for (let i = 0; i < 6 && h.scrollWidth > box; i++){ fs = Math.floor(fs * .985 * 10) / 10; h.style.fontSize = fs + 'px'; } } else { h.classList.remove('one'); h.style.fontSize = Math.round(base * .78) + 'px'; }
 }
 const hFitAll = () => { $$('.scn h2.ty', rpEl).forEach(hFit); $$('.rank__say', rpEl).forEach(lineFit); };
+/* 窗口在手机宽度和电脑宽度之间来回变（转屏、拖窗口）：文字、面板位置、标题大小跟着换 */
+NARROW.addEventListener('change', () => { if (view !== 'report' || !M) return; fixText(); projUpdate(true); qaDock(); cvFit(); hFitAll(); });
 function renderAll(d){
   M = build(d); fixText();
   renderCover(); renderScore(); renderQA(); renderSrc(); renderMap(); renderPf(); renderSum(); hFitAll();

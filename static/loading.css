@@ -307,4 +307,21 @@ body.ld-open{overflow:hidden}
   .lds__card{grid-template-columns:minmax(0,1fr)} .lds__r2{min-height:180px;order:-1}
   .ldr{flex-direction:column;gap:22px} .ldr__d{flex-direction:row;flex-wrap:wrap;width:auto} .ldr__d li.h{width:100%}
   .lda__eng{grid-template-columns:minmax(0,1fr)}
+  /* 12-05 手机版补的：两边留白收窄；「直接看报告」挪到底部正中，内容给它让出位置 */
+  .ld__top{padding:18px 18px 0} .ld__cap{font-size:16px}
+  .ld__sc{padding:16px 16px 84px}
+  .ld__skip{right:auto;left:50%;translate:-50% 0;bottom:calc(18px + env(safe-area-inset-bottom,0px));height:42px;padding:0 18px;font-size:14.5px}
+  .ld__skip:hover{translate:-50% -3px}
+  /* 第 1 步：地图和店卡都往上挪一点，店卡矮一点，下面的评分不被按钮挡住 */
+  .ld__sc--store{padding-top:calc(34vh - 30px)} .ld[data-step="store"] .ld__map{translate:-50% calc(-50% - 18vh)}
+  .lds__r2{min-height:clamp(110px,17vh,160px)} .lds__l{padding:20px 22px;gap:9px} .lds__l h2{font-size:26px} .lds__r b{font-size:32px}
+  /* 第 4 步：搜索框不超出屏幕 */
+  .ldg__s{min-width:0;width:100%;height:56px;font-size:18px;padding:0 20px 0 16px}
+  /* 第 5 步：平台图标墙一行 6 个（原来一行 10 个，右边 4 个在屏幕外面） */
+  .ldp{gap:26px} .ldp__wall{--t:calc((100vw - 94px) / 6);grid-template-columns:repeat(6,var(--t));gap:10px} .ldp__n{text-align:center}
+  .ldp__wall span i{width:22px;height:22px;right:-5px;bottom:-5px} .ldp__wall span i svg{width:12px;height:12px}
+  /* 第 6 步：问题气泡和两张卡收紧，图例不被按钮挡住 */
+  .lda{gap:18px} .lda__q{min-height:64px;padding:14px 22px;font-size:21px;border-radius:26px 26px 8px 26px}
+  .lda__eng{gap:12px} .lda__e{padding:16px 16px 18px;gap:12px;border-radius:24px} .lda__e p{font-size:18px} .lda__e img,.lda__e .gl{width:36px;height:36px}
+  .lda__cells{min-height:60px} .lda__n b{font-size:28px} .lda__lg{margin-top:-6px}
 }

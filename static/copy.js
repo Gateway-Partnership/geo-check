@@ -44,6 +44,9 @@ window.COPY = {
     cvCap: '照片来自{name}的 Google 店铺和客人的评价',
     cvDown: '看 AI 给{name}打了几分',
     planLead: '勾一件打算做的事，看左边的分数怎么变。点开看为什么、怎么做。',
+    planLeadM: '勾一件打算做的事，看上面的分数怎么变。点开看为什么、怎么做。',   /* 带 M 的是手机上的说法：手机上分数在上面，不在左边 */
+    mapHint: '把鼠标放在地图的圆圈上，看那个路口的前 3 名。',
+    mapHintM: '点地图上的圆圈，看那个路口的前 3 名。',
     ctH: '这些事，我们可以帮{name}一起做。',
     ctP: '15 分钟，讲清楚{name}先改哪里、怎么改。',
     footL: 'GEO Check for {name}',
@@ -232,6 +235,6 @@ window.COPY = {
   hNext: '先做这 {n} 件事，预计能到 <em class="a">{to} 分</em>。',
   hNextKeep: '现在要做的，是<em class="a">守住这个分数</em>。',
   why: '为什么', how: '怎么做', gain: '预计 +{n} 分', keep: '守住分数',
-  projNow: '{name}现在 {n} 分。勾选右边的事试试。', projGain: '{name}现在 {n} 分，做完预计多 <em>{g} 分</em>。',
+  projNow: '{name}现在 {n} 分。勾选右边的事试试。', projNowM: '{name}现在 {n} 分。勾选下面的事试试。', projGain: '{name}现在 {n} 分，做完预计多 <em>{g} 分</em>。',
   ctaToast: '这里以后接预约表单'
 };

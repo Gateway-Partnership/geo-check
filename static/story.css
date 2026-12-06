@@ -1329,3 +1329,285 @@ a.brand{color:inherit;text-decoration:none;cursor:pointer}
 
 @media (prefers-reduced-motion:reduce){ .rp-pin{opacity:1} .cv__glow{display:none} }
 /* r18-end */
+
+/* r22-start ============================================================
+   手机版（12-05）。宽度 900px 以内才生效（手机和平板竖屏；平板上内容限制在 620px 宽，见这一段最后）；上面电脑版的样式一行没动，这里只是在窄屏上重新排一遍。
+   这个 900 和 story.js 开头的 NARROW 是同一个数，要改两处一起改。加载动画的手机样式在 loading.css，那边是 760。
+   思路：并排的都改成上下叠；大数字和标题按比例缩；目录条挪到屏幕底部（拇指够得着）；
+   「鼠标移上去」的地方都能点（见 story.js）。
+   ===================================================================== */
+/* 提示框：宽度按内容来，最宽不超过屏幕；上面放不下时放到下面（.below，story.js 判断）。电脑上也用这几条 */
+.rp-tip{width:max-content;max-width:min(300px,calc(100vw - 20px))}
+.rp-tip.wide{max-width:min(400px,calc(100vw - 20px))}
+.rp-tip.below{transform:translate(-50%,8px) scale(.96)}
+.rp-tip.below.on{transform:translate(-50%,12px)}
+@keyframes mobIn{from{opacity:0;transform:translateY(-6px)}}
+
+@media (max-width:900px){
+  /* ---------- 首页 ---------- */
+  /* 三张数字卡：一行一张，图标在左、数字和说明在右（原来三张并排，每张只剩一两个字宽） */
+  .how3{grid-template-columns:minmax(0,1fr);gap:10px;padding-bottom:72px}
+  .how3__c{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:16px;row-gap:2px;padding:20px 20px 18px;border-radius:24px}
+  .how3__c>i{grid-row:1/4;align-self:start;margin:4px 0 0}
+  .how3__c p{font-size:44px}
+  .how3__c p small{font-size:16px}
+  .how3__c h3{font-size:18px;margin-top:6px}
+  .how3__c span{font-size:14.5px}
+  .gx-h{font-size:30px}
+  .gx-h .ch:not(.a)+.ch.a::before{content:"\A";white-space:pre}   /* 橙色那半句另起一行：「AI 推荐谁，」/「客人就去谁那里。」（标题被 story.js 拆成一个字一个 span，所以用这个办法换行） */
+  /* 示例报告里的得分卡：大数字在上、三句话在下；四个小数排成两行两列 */
+  .c-sc{grid-template-columns:minmax(0,1fr);gap:24px}
+  .c-sc__n b{font-size:92px}
+  .c-pts{gap:12px}
+  .c-pts li{font-size:15.5px}
+  .c-vit{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:16px}
+  .c-vit div:nth-child(odd){padding-left:0;border-left:0}
+  .c-vit b{font-size:28px}
+  /* 示例报告里的问题清单：问题一行，两个 AI 的点在下一行（原来挤在一行，问题只剩三个字） */
+  .c-qs li{grid-template-columns:auto minmax(0,1fr) 46px;gap:8px 16px;padding:13px 0}
+  .c-qs li>span{grid-column:1/3;grid-row:1}
+  .c-qs li>em{grid-column:3;grid-row:1/3}
+  .c-qs li>i{grid-row:2;justify-self:start}
+
+  /* ---------- 报告：顶栏和目录条 ---------- */
+  body.is-report .top__in{gap:8px;height:60px}
+  body.is-report .brand{height:40px;padding:0 12px 0 14px;font-size:14.5px;min-width:0;gap:7px}
+  .brand__for{min-width:0}
+  .brand__for b{max-width:none;min-width:0;white-space:nowrap}
+  .brand__for img{width:24px;height:24px;flex:none}
+  body.is-report .top #other{height:40px;padding:0 14px;font-size:13.5px;flex:none}
+  /* 目录条：挪到屏幕底部，一条浮着的玻璃。放不下时可以左右滑，选中的那一格会自己滑到中间（story.js 的 rSet） */
+  body.is-report .rail{position:fixed;left:50%;bottom:calc(12px + env(safe-area-inset-bottom,0px));translate:-50% 0;margin:0;max-width:calc(100vw - 20px);z-index:9}
+  .rail a{height:36px;padding:0 9px;font-size:13.5px}
+  .rail .hl{height:36px}
+  .rp-foot{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+
+  /* ---------- 封面：店名、地址、照片、客人常提的菜、一句评价，从上到下一列 ---------- */
+  .cv{min-height:0;padding:92px 0 128px}
+  .cv>.wrap{display:flex;flex-direction:column;align-items:stretch;gap:0}
+  .cv__l{display:contents}   /* 左边那一栏拆开，照片才能插到地址和菜之间 */
+  .cv .rp-k{order:1;font-size:13px}
+  .cv h1{order:2;margin-top:10px;font-size:46px}
+  .cv h1.long{font-size:34px}
+  .cv__addr{order:3;margin-top:12px;font-size:15px;align-items:flex-start;line-height:1.45}
+  .cv__addr svg{margin-top:2px}
+  .cv__r{order:4;margin:26px 0 0}
+  .rp-ph.big{aspect-ratio:1/.84;border-radius:28px}
+  .cv__badge{left:12px;top:12px;height:40px;font-size:13px}
+  .cv__th{left:18px;right:18px;bottom:-32px;gap:8px}
+  .cv__th .rp-ph{border-radius:14px;box-shadow:0 0 0 3px #fff,0 16px 30px -16px rgba(58,30,13,.6)}
+  .cv__r figcaption{top:calc(100% + 44px);font-size:12px}
+  .cv__say{order:5;margin-top:88px;max-width:none;gap:12px}
+  .cv__dish{gap:8px}
+  .cv__dish li{padding:14px 12px 12px;border-radius:18px}
+  .cv__dish strong{font-size:30px}
+  .cv__dish strong small{font-size:12px;margin-top:4px}
+  .cv__dish b{font-size:16px;margin-top:10px}
+  .cv__dish em{font-size:12px}
+  .cv__q{padding-left:42px;font-size:17px;margin-top:8px}
+  .cv__q::before{font-size:60px;top:-6px}
+  .cv__q small{font-size:14px}
+  .cv .cv__down{height:50px;padding:0 24px;bottom:46px;font-size:15.5px}
+
+  /* ---------- 每一屏的底子：圆角、留白、标题、说明条都收一号 ---------- */
+  .scn{margin-top:-32px;padding-block:76px 104px;border-radius:32px 32px 0 0}
+  .scn>.wrap{gap:30px}
+  .scn__h{gap:12px}
+  .scn h2{font-size:36px}   /* 放不下一行时 story.js 的 hFit 会缩到 78%（约 28px）再换行 */
+  .scn__h[data-n]::after{font-size:190px;right:-10px;top:-.16em}
+  .scn__lead{font-size:16px}
+  .expl{margin-top:-6px;gap:12px;padding:16px 18px 16px 14px;border-radius:18px}
+  .expl>i{width:28px;height:28px;border-radius:9px}
+  .expl svg{width:17px;height:17px}
+  .expl p{font-size:15px;line-height:1.7}
+
+  /* ---------- 1 得分：大数字和尺子在上，三句话在下；四个小图两行两列 ---------- */
+  .sc{grid-template-columns:minmax(0,1fr);gap:36px}
+  .sc__n b{font-size:128px}
+  .sc__n span{font-size:20px}
+  .sc__bar{margin-top:52px}
+  .sc__r{gap:24px}
+  .sc__pts{gap:14px}
+  .sc__pts li{font-size:17px;gap:12px}
+  .sc__pts i{width:26px;height:26px}
+  .sc__pts svg{width:14px;height:14px}
+  .vit{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .vit a{padding:18px 16px 16px;border-radius:22px;gap:10px}
+  .vit__g{height:44px}
+  .vit p{font-size:36px}
+  .vit p small{font-size:16px}
+  .vit a>span{font-size:13.5px}
+  .vit a>svg{display:none}
+  .vg-dots{grid-template-columns:repeat(10,9px);gap:4px}
+  .vg-logos img,.vg-logos i{width:24px;height:24px}
+  .stars{font-size:22px}
+
+  /* ---------- 2 AI 怎么说 ---------- */
+  /* 一对一：头像在上、名字和大数字在下，两家各占一边 */
+  .duel{gap:16px}
+  .duel__row{gap:10px;align-items:start}
+  .duel__s{flex-direction:column;align-items:flex-start;gap:12px}
+  .duel__s.them{flex-direction:column-reverse;align-items:flex-end;justify-content:flex-start}
+  .duel__s>img,.duel__s>i{width:64px;height:64px;font-size:27px}
+  .duel__s div{max-width:100%}
+  .duel__s span{font-size:15px;line-height:1.3;white-space:normal;flex-wrap:wrap;gap:4px 8px}
+  .duel__s b{font-size:72px}
+  .duel__s small{font-size:17px}
+  .duel__vs{width:42px;height:42px;font-size:14px;margin-top:11px}
+  .duel__s>i.q::after{width:24px;height:24px;font-size:13px;right:-5px;bottom:-5px}
+  .duel__bar{height:18px}
+  .duel__n{font-size:18px}
+  /* 问题清单：一题一行；点哪一题，AI 当时的回答就在那一题下面展开（story.js 的 qaDock 把面板挪过去）。手机上不自动轮播 */
+  .qa{grid-template-columns:minmax(0,1fr);gap:0}
+  .qa__eng{gap:10px 22px;padding:0 4px 12px;font-size:15px}
+  .qa__eng .pi{width:26px;height:26px}
+  .qa__eng b{font-size:23px}
+  .qa__hint{padding:0 4px 12px}
+  .qa__list button{grid-template-columns:minmax(0,1fr) 46px;gap:6px 12px;padding:14px 12px;text-align:left}
+  .qa__list .t{font-size:16px}
+  .qa__list .dots{grid-row:3;grid-column:1/-1;flex-wrap:wrap;gap:8px 18px;--ds:15px;--dg:7px;margin-top:4px}
+  .qa__list em{grid-row:1/3;grid-column:2}
+  .qa--dense .qa__list .dots{flex-wrap:wrap;gap:8px 14px;--ds:11px;--dg:4px}   /* 回答多的时候（一题十几二十个点）：一个 AI 一行，点比电脑上大一号，手指好点 */
+  .qa.auto .qa__list button.on::after{animation:none}
+  .qa__more{margin:14px 12px 0}
+  .qa__list li>.qa__r{margin:2px 0 14px;animation:mobIn .45s var(--ease) both}
+  .qc-w{position:static}
+  .qc-w::before{inset:-20px -10px auto -10px;height:300px}
+  .qc{padding:16px;border-radius:24px;gap:12px}
+  .qc__q{font-size:15px}
+  .qc__who{font-size:14.5px;flex-wrap:wrap;gap:6px 10px}
+  .qc__who .pi{width:24px;height:24px}
+  .qc .ans li{height:42px;padding:0 12px;gap:10px}
+  .qc .ans .nm{font-size:15px}
+  /* 排行：名字、柱子、次数 */
+  .rank{padding-top:28px;gap:14px}
+  .rank__rows div{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) 30px;gap:12px}
+  .rank__rows i{height:14px}
+  .rank__say{padding:14px 16px;border-radius:18px;font-size:16.5px}
+
+  /* ---------- 3 官网对比：一家一组（窗口 + 下面的数字），这家店在上、对比的那家在下 ---------- */
+  .sv{gap:22px}
+  .sv__top,.sv__sts{display:contents}   /* 两行拆开，才能按「这家的窗口、这家的数字、VS、那家的窗口、那家的数字」排 */
+  .sv__f.me{order:1}
+  .sv__st.me{order:2}
+  .sv .duel__vs{order:3;align-self:center;margin:0;width:44px;height:44px;font-size:14px}
+  .sv__f.them{order:4}
+  .sv__st.them{order:5}
+  .sv__cmp{order:6}
+  .sv__bar{height:38px}
+  .sv__view{aspect-ratio:16/9.5}
+  .sv__st{margin-top:-4px}
+  .sv__who{font-size:16px}
+  .sv__nums{margin-top:14px;gap:16px}
+  .sv__n b{font-size:76px}
+  .sv__ring{width:92px;height:92px}
+  .sv__ring b{font-size:28px}
+  .sv__ask{margin-top:14px}
+  .scn.in .sv__ring circle:last-child{stroke-dashoffset:calc(100 - var(--p))}
+  .sv__miss{left:10px;bottom:10px;max-width:calc(100% - 20px)}
+  .sv__miss.open .sv__ml{max-width:100%;max-height:230px}
+  .sv__tag{white-space:normal}
+  /* 四个方面：从横着的一排改成竖着的四条，点哪条哪条展开 */
+  .sv__cmp{padding-top:22px}
+  .sv__acc{flex-direction:column;height:auto;gap:10px}
+  .sv__p,.sv__p.on{flex:none;flex-direction:column;border-radius:22px}
+  .sv__ph{width:auto;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:18px 18px 16px}
+  .sv__ph h3{grid-column:1;font-size:19px}
+  .sv__ph p{grid-column:1/-1;grid-row:2}
+  .sv__v{grid-column:2;grid-row:1;margin-top:0;align-self:center}
+  .sv__pn{grid-column:1/-1;margin-top:8px;flex-direction:row;gap:20px}
+  .sv__pn b{font-size:16px}
+  .sv__pl{display:none;padding:0 12px 14px;transform:none}
+  .sv__p.on .sv__pl{display:flex;transition:none;animation:mobIn .45s var(--ease) both}
+  .sv__plh{padding:0 8px 6px;white-space:normal}
+  .sv__pl ul{min-width:0}
+  .sv__pl li{white-space:normal;align-items:flex-start;padding:6px 8px}
+  .sv__pl li span{overflow:visible}
+  .take{flex-direction:column;gap:8px;padding:18px 18px 18px 28px;font-size:16.5px}
+  .take a{align-self:flex-start}
+  .sv__note{margin-top:-14px}
+
+  /* ---------- 4 地图：地图在上；点了哪个路口，结果紧跟在地图下面 ---------- */
+  .rp-mapw{grid-template-columns:minmax(0,1fr);gap:22px}
+  .rp-map{border-radius:26px}
+  .rp-pt{width:40px;height:40px;margin:-20px 0 0 -20px}
+  .rp-mside{gap:16px}
+  .rp-cell{order:1}
+  .rp-legend{order:2}
+  .rp-mside>.note{order:3}
+  .rp-store{order:4}
+  .rp-cell h3{font-size:32px}
+
+  /* ---------- 5 平台 ---------- */
+  /* 三段筛选：竖着三条，每条一整行 */
+  .pfx{flex-direction:column;height:auto;gap:6px}
+  .pfx button,.pfx button:first-child,.pfx button:last-child,.pfx button:only-child{flex:none;min-width:0;min-height:52px;padding:8px 18px;border-radius:16px;font-size:15px;line-height:1.3;white-space:normal;text-align:left}
+  .pfx button:first-child{border-radius:22px 22px 16px 16px}
+  .pfx button:last-child{border-radius:16px 16px 22px 22px}
+  .pfx button:only-child{border-radius:22px}
+  .pfx button b{font-size:24px}
+  /* 一类一段：类型名在上，平台两个一行 */
+  .rp-cg{grid-template-columns:minmax(0,1fr);gap:10px;padding:16px 0}
+  .rp-cgh{flex-direction:row;align-items:baseline;gap:8px;padding-top:0}
+  .rp-cgh b{font-size:16.5px}
+  .rp-chips__g{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 8px}
+  .rp-chip{padding:10px;gap:9px;border-radius:15px}
+  .rp-chip .pi{width:28px;height:28px;border-radius:8px}
+  .rp-chip b{font-size:14px}
+  .rp-chip .ai{right:8px;font-size:11px;padding:4px 8px}
+  /* 资料核对、营业时间 */
+  .nap{padding:20px 16px;border-radius:24px;gap:16px}
+  .nap__h{align-items:flex-start;gap:12px}
+  .nap__h>i{width:36px;height:36px}
+  .nap__h svg{width:18px;height:18px}
+  .nap__h p{font-size:14.5px}
+  .nap__grid{grid-template-columns:minmax(0,1fr);gap:8px}
+  .nap__grid li{padding:10px 12px;gap:8px 10px;flex-wrap:wrap}
+  .hrs{padding:18px 16px}
+  .hrs__list li{display:flex;flex-wrap:wrap;gap:8px 10px;padding:12px}
+  .hrs__n{flex:1 1 100%}
+  .hrs__list li>b{flex:1 1 100%;font-size:14.5px}
+  .hrs__v{font-size:14px;padding:5px 11px}
+
+  /* ---------- 6 总结：「需要改进的」在上，「做得好的」在下（同事 12-02 的建议） ---------- */
+  .rp-sum{grid-template-columns:minmax(0,1fr);gap:14px}
+  .rp-sumc{padding:18px 14px;border-radius:24px}
+  .rp-sumc.bad{order:-1}
+  .rp-sumc a{padding:14px}
+
+  /* ---------- 先做这几件事：预计得分收成一条，往下滚时钉在顶上，勾一件就看见它跳 ---------- */
+  .rp-plan{grid-template-columns:minmax(0,1fr);gap:16px}
+  .rp-proj{top:66px;z-index:3;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 16px;align-items:center;padding:14px 16px 12px;border-radius:22px;background:rgba(58,30,13,.8);-webkit-backdrop-filter:blur(18px) saturate(160%);backdrop-filter:blur(18px) saturate(160%);box-shadow:inset 0 0 0 1px rgba(255,243,230,.16),0 22px 40px -22px rgba(0,0,0,.75)}
+  .rp-proj>p:first-child{grid-column:1;grid-row:1;font-size:13px}
+  .rp-proj b{grid-column:2;grid-row:1/4;align-self:center;font-size:64px;line-height:.9}
+  .rp-proj b small{font-size:14px;margin-left:3px}
+  .rp-pbar{grid-column:1;grid-row:2;height:8px}
+  .rp-proj .from{grid-column:1;grid-row:3;font-size:13px}
+  .rp-proj .note{grid-column:1/-1;font-size:11.5px}
+  .rp-act{border-radius:20px}
+  .rp-act__h{grid-template-columns:28px minmax(0,1fr) auto 16px;gap:12px;padding:16px 14px}
+  .rp-chk{width:28px;height:28px}
+  .rp-act__h h3{font-size:16.5px}
+  .rp-act__h .g{font-size:13.5px}
+  .rp-act__in{grid-template-columns:minmax(0,1fr);gap:14px;padding:0 16px 18px}
+
+  /* ---------- 联系我们 ---------- */
+  .ct{grid-template-columns:minmax(0,1fr);gap:28px}
+  .ct h2{white-space:normal;font-size:30px}
+  .ct p{font-size:16.5px}
+  .ct__card{grid-template-columns:104px minmax(0,1fr);gap:16px;padding:18px;border-radius:24px}
+  #r-contact{padding-bottom:110px}
+
+  /* ---------- 照片放大层：照片占满宽，左右翻页的按钮放到照片下面 ---------- */
+  .lb{grid-template-columns:1fr 1fr;gap:18px 14px;padding:16px}
+  .lb figure{grid-column:1/-1;grid-row:1}
+  .lb img{width:calc(100vw - 32px);max-height:calc(100dvh - 200px)}
+  .lb button[data-lb="-1"]{grid-row:2;justify-self:end}
+  .lb button[data-lb="1"]{grid-row:2;justify-self:start}
+}
+
+/* 平板竖屏（600–900 宽）：也用上面这套单列版式，但内容限制在 620px 宽、居中，不拉成很宽的一条 */
+@media (min-width:600px) and (max-width:900px){
+  body.is-report .wrap{max-width:620px}
+}
+/* r22-end */
