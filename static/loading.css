@@ -1,0 +1,327 @@
+/* 加载过场的样式。逻辑在 static/loading.js，那里有每一步放什么的说明。
+   颜色、字体、缓动曲线用的是 story.css 开头那组变量。
+   换屏的方式是「往前推」：旧的一屏放大、变虚、淡掉（ldScOut），新的一屏从远处推到眼前（ldScIn）。 */
+body.ld-open{overflow:hidden}
+.ld{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);overflow:hidden;animation:ldIn .5s var(--ease) both;--push:cubic-bezier(.16,1,.3,1);--pop:cubic-bezier(.3,1.5,.5,1)}
+.ld[hidden]{display:none}
+.ld.bye{opacity:0;transform:scale(1.22);filter:blur(14px);transition:opacity .6s cubic-bezier(.5,0,.8,.5),transform .7s cubic-bezier(.5,0,.8,.5),filter .7s linear;pointer-events:none}
+@keyframes ldIn{from{opacity:0;transform:scale(1.04)}}
+.ld .gl{flex:none;display:block}
+/* 背景两团暖光，慢慢漂 */
+.ld__glow{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.ld__glow i{position:absolute;border-radius:50%;filter:blur(70px)}
+.ld__glow i:first-child{width:52vw;height:52vw;right:-12vw;top:-22vw;background:rgba(255,190,130,.6);animation:ldDrift1 16s ease-in-out infinite alternate}
+.ld__glow i:last-child{width:46vw;height:46vw;left:-16vw;bottom:-22vw;background:rgba(255,228,180,.85);animation:ldDrift2 20s ease-in-out infinite alternate}
+@keyframes ldDrift1{to{transform:translate(-9vw,7vw) scale(1.12)}}
+@keyframes ldDrift2{to{transform:translate(10vw,-6vw) scale(1.1)}}
+
+/* ---------- 一直在的三样东西：步数圆点、说明文字、倒计时 ---------- */
+.ld__top{position:relative;z-index:3;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:20px;padding:26px max(28px,4vw) 0}
+.ld__dots{display:flex;gap:9px;margin:0;padding:0}
+.ld__dots li{list-style:none;width:20px;height:20px}
+.ld__dots svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ld__dots circle{fill:none;stroke-width:2.4}
+.ld__dots circle:first-child{fill:var(--line);stroke:none;r:4.2px;transition:fill .4s,r .4s var(--ease)}
+.ld__dots circle:last-child{stroke:var(--accent);stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:100}
+.ld__dots .done circle:first-child{fill:var(--ink);r:5px}                 /* 做完的：实心 */
+.ld__dots .skip circle:first-child{fill:var(--line)}                       /* 跳过的：浅灰 */
+.ld__dots .cur circle:first-child{fill:transparent;stroke:var(--line-2);stroke-width:2.4;r:7px}
+.ld__dots .cur circle:last-child{animation:ldRing var(--d,6s) linear forwards}   /* 当前这一步：线按最短时长画满一圈 */
+@keyframes ldRing{to{stroke-dashoffset:0}}
+.ld__cap{position:relative;height:30px;min-width:min(64vw,620px);text-align:center;font-size:17px;font-weight:600;white-space:nowrap}
+.ld__cap span{position:absolute;left:0;right:0;top:0;line-height:30px;background:linear-gradient(100deg,var(--ink) 0 38%,var(--accent) 50%,var(--ink) 62% 100%) 0 0/260% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:ldCapIn .55s var(--ease) both,ldShine 2.6s linear infinite}
+.ld__cap span.out{animation:ldCapOut .45s var(--ease) both}
+.ld__cap b{font-weight:600}
+@keyframes ldCapIn{from{opacity:0;transform:translateY(16px)}}
+@keyframes ldCapOut{to{opacity:0;transform:translateY(-16px)}}
+@keyframes ldShine{from{background-position:130% 0}to{background-position:-130% 0}}   /* 字上一道品牌色的流光，表示还在干活 */
+.ld__eta{justify-self:end;font-size:15px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.ld__skip{position:absolute;right:max(28px,4vw);bottom:30px;z-index:3;display:inline-flex;align-items:center;gap:8px;height:46px;padding:0 22px;border-radius:999px;background:var(--surface);color:var(--ink);font-size:15px;font-weight:600;box-shadow:0 12px 28px -14px rgba(74,43,20,.5),inset 0 0 0 1px var(--line);cursor:pointer;transition:translate .25s var(--ease),box-shadow .25s}
+.ld__skip[hidden]{display:none}
+.ld__skip:hover{translate:0 -3px;box-shadow:0 18px 34px -16px rgba(236,96,0,.55),inset 0 0 0 1.5px var(--apricot)}
+.ld__skip svg{width:17px;height:17px;fill:none;stroke:var(--accent);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---------- 地图 ----------
+   .ld__map 管位置和透明度；.ld__cam 是镜头，管远近（scale）和虚实（blur）。
+   off  还没有：镜头在很远的地方，是虚的
+   on   第 1 步：镜头一下推到店的上空，变清楚；整张图往上挪一点，给下面的店卡让位置
+   dim  第 2、3、5 步：再推近一点、变虚、变淡，退到内容后面当背景
+   zoom 第 4 步：拉回前面，清楚 */
+.ld__map{position:absolute;left:50%;top:52%;width:min(112vh,112vw,1100px);aspect-ratio:1;translate:-50% -50%;opacity:0;transition:opacity 1.1s var(--ease),translate 1.5s var(--io);pointer-events:none}
+.ld__cam{position:absolute;inset:0;scale:.28;filter:blur(16px);transition:scale 1.6s var(--push),filter 1.2s var(--ease);will-change:scale,filter}
+.ld[data-map="on"] .ld__map{opacity:.97}
+.ld[data-map="on"] .ld__cam{scale:1;filter:none}
+.ld[data-step="store"] .ld__map{translate:-50% calc(-50% - 12vh)}
+.ld[data-map="dim"] .ld__map{opacity:.2}
+.ld[data-map="dim"] .ld__cam{scale:1.18;filter:blur(5px)}
+.ld[data-map="zoom"] .ld__map{opacity:1}
+.ld[data-map="zoom"] .ld__cam{scale:1.07;filter:none}
+.ld__tiles{position:absolute;inset:0;overflow:hidden;-webkit-mask-image:radial-gradient(circle,#000 40%,transparent 70%);mask-image:radial-gradient(circle,#000 40%,transparent 70%)}
+.ld__tiles img{position:absolute;max-width:none;filter:grayscale(1) sepia(.32) contrast(.84) brightness(1.07);user-select:none}
+/* 标记：镜头到位以后从上面落下来，弹一下 */
+.ld__me{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-51px 0 0 -28px;opacity:0;translate:0 -140px;transition:opacity .2s linear,translate .7s cubic-bezier(.3,1.7,.5,1);filter:drop-shadow(0 10px 10px rgba(160,40,20,.45))}
+.ld[data-map="on"] .ld__me,.ld[data-map="dim"] .ld__me,.ld[data-map="zoom"] .ld__me{opacity:1;translate:0 0}
+.ld[data-step="store"] .ld__me{transition-delay:.95s}
+.ld__me svg{width:100%;height:100%;fill:#E5392B;stroke:#fff;stroke-width:1.4}   /* 红色，和报告里地图上的定位针一样 */
+.ld__me svg circle{fill:#fff;stroke:none}
+/* 标记落地以后，从它脚下一圈一圈荡开的波 */
+.ld__ring{position:absolute;left:50%;top:50%;width:0;height:0}
+.ld__ring::before,.ld__ring::after{content:"";position:absolute;left:-150px;top:-150px;width:300px;height:300px;border-radius:50%;border:2px solid var(--accent);background:radial-gradient(circle,transparent 55%,rgba(255,119,15,.14));opacity:0}
+.ld[data-step="store"] .ld__ring::before,.ld[data-step="grid"] .ld__ring::before{animation:ldWave 2.8s ease-out 1.5s infinite}
+.ld[data-step="store"] .ld__ring::after,.ld[data-step="grid"] .ld__ring::after{animation:ldWave 2.8s ease-out 2.9s infinite}
+.ld[data-step="grid"] .ld__ring::before{animation-delay:.3s}
+.ld[data-step="grid"] .ld__ring::after{animation-delay:1.7s}
+@keyframes ldWave{0%{opacity:.85;transform:scale(.06)}100%{opacity:0;transform:scale(1.5)}}
+/* 第 4 步：9 个路口一个接一个亮起来，每亮一个荡一圈 */
+.ld__pts i{position:absolute;translate:-50% -50%;font-style:normal;font-size:14px;font-weight:600;line-height:1;white-space:nowrap;padding:10px 14px;border-radius:999px;background:#fff;color:var(--muted);box-shadow:0 8px 20px -8px rgba(74,43,20,.55);opacity:0;scale:.2;transition:opacity .3s var(--ease),scale .6s var(--pop);transition-delay:calc(var(--i) * 280ms + 150ms)}
+.ld__pts i::after{content:"";position:absolute;inset:-3px;border-radius:999px;border:2px solid var(--accent);opacity:0}
+.ld__pts.go i{opacity:1;scale:1}
+.ld__pts.go i::after{animation:ldPing 1s ease-out both;animation-delay:calc(var(--i) * 280ms + 300ms)}
+@keyframes ldPing{0%{opacity:.9;transform:scale(.9)}100%{opacity:0;transform:scale(1.7,2.3)}}
+.ld__pts i.t{background:var(--btn);color:#fff;box-shadow:0 0 0 5px rgba(255,119,15,.22),0 10px 22px -6px rgba(236,96,0,.8)}   /* 前 3 名 */
+.ld__pts i.m{background:#FFE2C8;color:var(--accent-ink)}                                                                   /* 第 4–20 名 */
+.ld__pts i.o::after{border-color:var(--line-2)}
+/* 正中那个路口就是店的位置：名次留在原位，和左右两个路口排成一行；定位针往上让一点，立在名次上面 */
+.ld__cam:has(.ld__pts.go i.c) .ld__me{translate:0 -22px}
+
+/* ---------- 每一步的画面 ---------- */
+.ld__stage{position:relative;z-index:2;flex:1;min-height:0}
+.ld__sc{position:absolute;inset:0;display:grid;place-items:center;padding:24px max(24px,4vw) 70px;animation:ldScIn .9s var(--push) .12s both}
+.ld__sc.out{animation:ldScOut .55s cubic-bezier(.5,0,.85,.45) both;pointer-events:none}
+@keyframes ldScIn{from{opacity:0;transform:scale(.86);filter:blur(12px)}}
+@keyframes ldScOut{to{opacity:0;transform:scale(1.2);filter:blur(14px)}}
+@keyframes ldUp{from{opacity:0;transform:translateY(14px)}}
+
+/* 0 找店：雷达在转，中间一个地图标记 */
+.ldf{display:flex;flex-direction:column;align-items:center;gap:26px;text-align:center}
+.ldf__r{position:relative;display:grid;place-items:center;width:300px;height:300px}
+.ldf__r i{position:absolute;inset:0;border-radius:50%;border:1.5px solid var(--accent);opacity:0;animation:ldRadar 3s ease-out infinite}
+.ldf__r i:nth-child(2){animation-delay:1s}
+.ldf__r i:nth-child(3){animation-delay:2s}
+.ldf__r span{position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 0deg,rgba(255,119,15,0) 0 35%,rgba(255,119,15,.3));box-shadow:inset 0 0 0 1.5px rgba(255,119,15,.22);-webkit-mask-image:radial-gradient(circle closest-side,transparent 30%,#000 31%);mask-image:radial-gradient(circle closest-side,transparent 30%,#000 31%);animation:ldSpin 2.6s linear infinite}
+.ldf__r::before{content:"";position:absolute;inset:23%;border-radius:50%;box-shadow:inset 0 0 0 1.5px rgba(255,119,15,.18)}
+.ldf__r b{position:relative;width:96px;height:96px;animation:ldBreathe 2.2s ease-in-out infinite}
+.ldf__r svg{width:100%;height:100%;fill:var(--accent);stroke:none;filter:drop-shadow(0 14px 18px rgba(236,96,0,.45))}
+.ldf__r svg circle{fill:#fff}
+.ldf p{font-family:var(--display);font-size:clamp(24px,2.9vw,38px);font-weight:600;letter-spacing:-.02em;max-width:22em}
+.ldf p b{color:var(--accent-text);font-weight:600}
+@keyframes ldRadar{0%{opacity:.75;transform:scale(.18)}100%{opacity:0;transform:scale(1)}}
+@keyframes ldSpin{to{transform:rotate(1turn)}}
+@keyframes ldBreathe{0%,100%{transform:scale(1)}50%{transform:scale(1.08) translateY(-5px)}}
+@keyframes ldBlink{0%,100%{opacity:.25}50%{opacity:1}}
+/* 0 多家分店：选一家 */
+.ldc{display:flex;flex-direction:column;align-items:center;gap:26px;width:min(100%,720px)}
+.ldc h2{font-family:var(--display);font-size:clamp(24px,2.8vw,36px);font-weight:600;letter-spacing:-.02em;text-align:center}
+.ldc__list{display:flex;flex-direction:column;gap:12px;width:100%}
+.ldc__list button{display:flex;align-items:center;gap:16px;padding:18px 22px;border-radius:22px;background:var(--surface);text-align:left;box-shadow:0 14px 34px -22px rgba(74,43,20,.5),inset 0 0 0 1px var(--line);cursor:pointer;animation:ldUp .6s var(--ease) both;animation-delay:calc(var(--i) * 80ms);transition:translate .25s var(--ease),box-shadow .25s}
+.ldc__list button:hover{translate:0 -3px;box-shadow:0 20px 40px -22px rgba(236,96,0,.6),inset 0 0 0 2px var(--accent)}
+.ldc__list svg{flex:none;width:30px;height:30px;fill:var(--accent)}
+.ldc__list svg circle{fill:#fff}
+.ldc__list span{display:flex;flex-direction:column;gap:3px;min-width:0}
+.ldc__list b{font-size:18px;font-weight:600}
+.ldc__list small{font-size:14.5px;color:var(--ink-2)}
+
+/* 1 店卡：标记在地图的 40% 高的地方，店卡紧挨在它下面，从它脚下长出来 */
+.ld__sc--store{place-items:start center;padding-top:calc(40vh - 30px)}
+.lds__card{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 330px;width:min(92vw,820px);border-radius:32px;overflow:hidden;background:var(--surface);box-shadow:0 60px 100px -44px rgba(74,43,20,.7),0 20px 40px -26px rgba(74,43,20,.45),0 0 0 1px var(--line);transform-origin:50% -26px;animation:ldGrow .95s cubic-bezier(.2,1.25,.3,1) 1.5s both}
+.lds.nophoto .lds__card{grid-template-columns:minmax(0,1fr);width:min(92vw,540px)}
+@keyframes ldGrow{0%{opacity:0;transform:scale(.06)}45%{opacity:1}}
+.lds__card::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 38%,rgba(255,255,255,.75) 50%,transparent 62%);translate:-110% 0;animation:ldGlint 1.1s var(--io) 2.5s both;pointer-events:none}   /* 卡落定以后，一道光从左到右划过去 */
+@keyframes ldGlint{to{translate:110% 0}}
+.lds__l{display:flex;flex-direction:column;gap:13px;padding:32px 34px 30px;min-width:0}
+.lds__l>*{animation:ldUp .6s var(--ease) both;animation-delay:1.95s}
+.lds__l>h2{animation-delay:2.03s}.lds__l>.lds__a{animation-delay:2.11s}.lds__l>.lds__r{animation-delay:2.19s}
+.lds__k{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:500;color:var(--muted)}
+.lds__k .gl{width:26px;height:26px}
+.lds__l h2{font-family:var(--display);font-size:clamp(28px,3vw,40px);line-height:1.12;font-weight:600;letter-spacing:-.028em;color:var(--accent-text);text-wrap:balance}
+.lds__a{display:flex;align-items:flex-start;gap:7px;font-size:16px;line-height:1.45;color:var(--ink-2)}
+.lds__a svg{flex:none;width:19px;height:19px;margin-top:2px;fill:none;stroke:var(--accent);stroke-width:2}
+.lds__r{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;font-size:15.5px;color:var(--ink-2)}
+.lds__r b{font-family:var(--display);font-size:38px;line-height:1;font-weight:600;letter-spacing:-.02em;color:var(--ink);font-variant-numeric:tabular-nums}
+.lds__st{position:relative;display:inline-flex}
+.lds__st svg{flex:none;width:22px;height:22px;fill:#EBDCCB}
+.lds__st>span{position:absolute;left:0;top:0;display:flex;width:0;overflow:hidden;animation:ldStars 1s var(--ease) 2.25s forwards}   /* 星星按评分从左到右填满 */
+.lds__st>span svg{fill:#F3A833}
+@keyframes ldStars{to{width:var(--f)}}
+.lds__n em{font-style:normal;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+.lds__w{display:flex;align-items:center;gap:9px;margin-top:2px;font-size:14.5px;color:var(--muted);animation-delay:0s!important}
+.lds__w[hidden]{display:none}
+.lds__w i{width:8px;height:8px;border-radius:50%;background:var(--accent);animation:ldBlink 1.1s ease-in-out infinite}
+.lds__r2{position:relative;overflow:hidden;min-height:270px}
+.lds__r2 img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;animation:ldKen 9s ease-out 1.5s both}   /* 门头照慢慢推近 */
+@keyframes ldKen{from{transform:scale(1)}to{transform:scale(1.18)}}
+
+/* 2 官网：浏览器窗口从躺着立起来，镜头慢慢推进截图，一道光从上往下扫，两边跳出查到的几项 */
+.ldw{display:flex;flex-direction:column;align-items:center;gap:26px;perspective:1500px}
+.ldw__box{position:relative;animation:ldWinIn 1.15s var(--push) .1s both}
+@keyframes ldWinIn{from{opacity:0;transform:rotateX(26deg) translateY(90px) scale(.74)}}
+.ldw__win{width:min(84vw,740px);border-radius:22px;overflow:hidden;background:#fff;box-shadow:0 60px 110px -46px rgba(74,43,20,.75),0 22px 44px -28px rgba(74,43,20,.45),0 0 0 2.5px var(--accent)}
+.ldw__bar{display:flex;align-items:center;gap:7px;height:46px;padding:0 16px;background:linear-gradient(180deg,#FBF4EC,#F4E8DC);border-bottom:1px solid var(--line)}
+.ldw__bar i{width:11px;height:11px;border-radius:50%;background:#E6CFB9}
+.ldw__bar i:first-child{background:var(--accent)}
+.ldw__bar b{flex:1;min-width:0;margin-left:10px;height:28px;line-height:28px;padding:0 14px;border-radius:999px;background:#fff;font-size:14px;font-weight:500;color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;box-shadow:inset 0 0 0 1px var(--line)}
+.ldw__view{position:relative;display:block;aspect-ratio:16/9.4;overflow:hidden;background:var(--tile)}
+.ldw__view img{display:block;width:100%;height:100%;object-fit:cover;object-position:top;transform-origin:50% 0;animation:ldFocus 2.6s var(--push) .2s both}
+@keyframes ldFocus{from{transform:scale(1.16);filter:blur(5px)}}
+.ldw__view.empty{display:grid;place-items:center;padding:24px;text-align:center}
+.ldw__view.empty em{font-style:normal;font-size:16px;color:var(--muted);max-width:20em}
+.ldw__scan{position:absolute;left:0;right:0;top:-36%;height:36%;background:linear-gradient(180deg,rgba(255,119,15,0),rgba(255,119,15,.34));border-bottom:2.5px solid var(--accent);box-shadow:0 10px 24px rgba(255,119,15,.45);animation:ldScan 2s var(--io) .8s 1 both}
+@keyframes ldScan{0%{top:-36%;opacity:1}88%{opacity:1}100%{top:100%;opacity:0}}
+/* 贴在窗口两边的几项。光扫到它的高度，它就跳出来 */
+.ldw__t{position:absolute;top:var(--y);display:inline-flex;align-items:center;gap:9px;height:46px;padding:0 18px 0 12px;border-radius:999px;background:var(--surface);font-size:15.5px;font-weight:600;white-space:nowrap;box-shadow:0 18px 36px -18px rgba(74,43,20,.65),0 0 0 1px var(--line);animation:ldChip .6s var(--pop) both;animation-delay:calc(1.25s + var(--i) * .38s)}
+.ldw__t.l{right:calc(100% - 26px)}
+.ldw__t.r{left:calc(100% - 26px)}
+.ldw__t i{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--good)}
+.ldw__t i svg{width:14px;height:14px;fill:none;stroke:#fff;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}
+.ldw__t.g{color:var(--good)}
+.ldw__t.m{color:var(--miss);box-shadow:0 18px 36px -18px rgba(181,54,29,.55),0 0 0 1.5px rgba(181,54,29,.3)}
+.ldw__t.m i{background:var(--miss)}
+@keyframes ldChip{from{opacity:0;transform:scale(.4)}}
+.ldw__n{display:flex;gap:14px;font-size:17.5px;font-weight:600;animation:ldUp .6s var(--ease) 2.8s both}
+.ldw__n span{display:inline-flex;align-items:center;gap:8px;height:56px;padding:0 24px;border-radius:999px}
+.ldw__n b{font-family:var(--display);font-size:32px;font-weight:600;font-variant-numeric:tabular-nums}
+.ldw__n .g{background:var(--good-soft);color:var(--good)}
+.ldw__n .g svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.ldw__n .m{background:var(--miss-soft);color:var(--miss)}
+.ldw__note{font-size:14.5px;color:var(--muted);animation:ldUp .6s var(--ease) 3s both}
+
+/* 3 评价：一摞卡片，一次翻一张。后面压着的几张只露出纸边，不透字 */
+.ldr{display:flex;align-items:center;gap:54px}
+.ldr__stack{display:grid;width:min(82vw,620px)}
+.ldr__c{grid-area:1/1;position:relative;margin:0;display:flex;flex-direction:column;gap:16px;min-height:340px;padding:30px 38px 28px;border-radius:34px;overflow:hidden;
+  background:linear-gradient(180deg,#FFFDFA,#fff 36%);box-shadow:0 60px 100px -46px rgba(74,43,20,.7),0 20px 40px -26px rgba(74,43,20,.4),0 0 0 1px var(--line),inset 0 1px 0 #fff;
+  transform-origin:50% 100%;transform:translateY(calc(var(--p) * 20px)) scale(calc(1 - var(--p) * .055)) rotate(calc(var(--p) * var(--tilt,2deg)));z-index:calc(10 - var(--p));transition:transform .8s var(--push),opacity .45s var(--ease),box-shadow .5s}
+.ldr__c:nth-child(even){--tilt:-2.4deg}
+.ldr__c:not(.cur){box-shadow:0 24px 44px -30px rgba(74,43,20,.5),0 0 0 1px var(--line-2);background:#FFF8F0}
+.ldr__c>*{position:relative;transition:opacity .3s var(--ease)}
+.ldr__c:not(.cur)>*{opacity:0;transition-delay:0s}
+.ldr__c.gone{z-index:20;transform:translate(-72%,-46px) rotate(-13deg) scale(.94);opacity:0;transition:transform .7s cubic-bezier(.5,0,.75,.4),opacity .5s linear .1s}
+.ldr__c figcaption::after{content:"\201D";margin-left:auto;height:44px;font-family:Georgia,"Times New Roman",serif;font-size:96px;line-height:1;color:var(--peach);pointer-events:none}   /* 署名那一行最右边，一个淡淡的引号 */
+.ldr__c header{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.ldr__s{display:flex;gap:4px}
+.ldr__s i{width:26px;height:26px}
+.ldr__s svg{width:100%;height:100%;fill:#EBDCCB}
+.ldr__s .on svg{fill:#F3A833;filter:drop-shadow(0 3px 5px rgba(243,168,51,.45))}
+.ldr__c.cur .ldr__s .on{animation:ldStar .5s cubic-bezier(.3,1.8,.5,1) both;animation-delay:calc(var(--k) * 75ms + 280ms)}   /* 星星一颗一颗蹦出来 */
+@keyframes ldStar{from{opacity:0;transform:scale(0) rotate(-40deg)}}
+.ldr__g{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 14px 0 10px;border-radius:999px;background:var(--surface);font-size:14px;font-weight:600;color:var(--ink-2);box-shadow:0 6px 14px -8px rgba(74,43,20,.4),inset 0 0 0 1px var(--line)}
+.ldr__g .gl{width:20px;height:20px}
+.ldr__c blockquote{margin:4px 0 0;font-family:var(--display);font-size:clamp(22px,2.2vw,28px);line-height:1.36;font-weight:600;letter-spacing:-.018em;text-wrap:pretty;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.ldr__c blockquote.lg{font-size:clamp(26px,2.7vw,34px);line-height:1.3}
+.ldr__c blockquote.xl{font-size:clamp(30px,3.3vw,42px);line-height:1.22;letter-spacing:-.025em}
+.ldr__c mark{color:inherit;padding:0 3px;margin:0 -3px;border-radius:4px;background:linear-gradient(transparent 56%,rgba(255,160,70,.6) 56%) no-repeat 0 0/0% 100%}
+.ldr__c.cur mark{animation:ldMark .7s var(--io) .85s forwards}   /* 提到招牌菜的地方划一道线 */
+@keyframes ldMark{to{background-size:100% 100%}}
+.ldr__o{font-size:15px;line-height:1.5;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ldr__c figcaption{margin-top:auto;display:flex;align-items:center;gap:13px;padding-top:18px;border-top:1px solid var(--line)}
+.ldr__c figcaption i{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;font-style:normal;font-size:18px;font-weight:600;color:#fff;background:linear-gradient(160deg,#FFB05C,#EC6000);box-shadow:0 0 0 3px #fff,0 0 0 4.5px var(--peach)}
+.ldr__c figcaption span{display:flex;flex-direction:column;gap:1px;min-width:0}
+.ldr__c figcaption b{font-size:16px;font-weight:600;color:var(--ink)}
+.ldr__c figcaption small{font-size:13.5px;color:var(--muted)}
+/* 右边：客人最常提的菜。当前这张评价提到哪道，哪道就亮 */
+.ldr__d{display:flex;flex-direction:column;gap:12px;margin:0;padding:0;width:260px}
+.ldr__d li{list-style:none;display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:16px 20px;border-radius:20px;background:var(--surface);box-shadow:0 14px 30px -20px rgba(74,43,20,.5),0 0 0 1px var(--line);animation:ldUp .6s var(--ease) both;animation-delay:calc(var(--i) * 150ms + 750ms);transition:box-shadow .45s var(--ease) .9s,scale .5s var(--pop) .9s}
+.ldr__d li.h{padding:0 6px 0;background:none;box-shadow:none;font-size:14.5px;font-weight:500;color:var(--muted);animation-delay:.55s}
+.ldr__d li.hit{box-shadow:0 20px 36px -18px rgba(236,96,0,.6),0 0 0 2.5px var(--accent);scale:1.05}
+.ldr__d b{font-size:20px;font-weight:600}
+.ldr__d span{font-size:13.5px;color:var(--muted);white-space:nowrap}
+.ldr__d em{margin-right:4px;font-style:normal;font-family:var(--display);font-size:26px;font-weight:600;color:var(--accent-text);font-variant-numeric:tabular-nums}
+
+/* 4 路口：上面一个搜索框，打出搜的词（9 个点画在地图那一层上） */
+.ld__sc--grid{place-items:start center;padding-top:22px}
+.ldg__s{display:inline-flex;align-items:center;gap:14px;height:64px;min-width:360px;padding:0 28px 0 22px;border-radius:999px;background:var(--surface);font-size:21px;font-weight:600;box-shadow:0 26px 50px -24px rgba(74,43,20,.65),0 0 0 1px var(--line)}
+.ldg__s .gl{width:30px;height:30px}
+.ldg__s i,.lda__q i{width:2px;height:1.1em;background:var(--accent);animation:ldBlink .9s steps(2) infinite}
+
+/* 5 平台：一面图标墙，一开始是灰的。一道光从左扫到右，扫到哪亮到哪：找到这家店的变成彩色、蹦一下、打一个绿勾 */
+.ldp{display:flex;flex-direction:column;align-items:center;gap:36px;width:100%}
+.ldp__wall{--t:clamp(50px,calc((min(100vw,1320px) - 150px) / var(--c) - 14px),80px);position:relative;display:grid;grid-template-columns:repeat(var(--c),var(--t));gap:14px;justify-content:center;padding:6px;animation:ldWall 1.4s var(--push) both}
+@keyframes ldWall{from{transform:scale(1.14)}}
+.ldp__wall span{position:relative;display:grid;place-items:center;width:var(--t);height:var(--t);border-radius:calc(var(--t) * .27);background:var(--surface);box-shadow:0 12px 24px -16px rgba(74,43,20,.5),inset 0 0 0 1px var(--line)}
+.ldp__wall img{width:62%;height:62%;border-radius:22%;object-fit:contain;filter:grayscale(1);opacity:.28;transition:filter .45s var(--ease),opacity .45s var(--ease);transition-delay:calc(var(--x,0) * 2200ms + 600ms)}
+.ldp__wall img.sm{width:32px;height:32px}                                /* 原图很小的几个图标不硬放大，免得糊 */
+.ldp__wall.go .y img{filter:none;opacity:1}
+.ldp__wall.go .y{animation:ldTile .75s var(--pop) both;animation-delay:calc(var(--x,0) * 2200ms + 600ms)}
+@keyframes ldTile{0%{scale:1}35%{scale:1.22;box-shadow:0 0 0 6px rgba(255,119,15,.24),0 22px 34px -16px rgba(236,96,0,.65)}100%{scale:1}}
+.ldp__wall span i{position:absolute;right:-6px;bottom:-6px;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--good);box-shadow:0 0 0 3px var(--bg);opacity:0}
+.ldp__wall.go span i{animation:ldPop .5s cubic-bezier(.3,1.8,.5,1) both;animation-delay:calc(var(--x,0) * 2200ms + 780ms)}
+.ldp__wall span i svg{width:15px;height:15px;fill:none;stroke:#fff;stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round}
+@keyframes ldPop{from{opacity:0;transform:scale(0)}to{opacity:1}}
+.ldp__sweep{position:absolute;top:-16px;bottom:-16px;left:0;width:150px;margin-left:-75px;opacity:0;background:linear-gradient(90deg,transparent,rgba(255,119,15,.3),transparent);pointer-events:none}
+.ldp__wall.go .ldp__sweep{animation:ldSweep 2.2s linear .6s 1 both}
+@keyframes ldSweep{0%{left:0;opacity:0}7%{opacity:1}93%{opacity:1}100%{left:100%;opacity:0}}
+.ldp__n{font-family:var(--display);font-size:clamp(21px,2.3vw,30px);font-weight:600;letter-spacing:-.015em;animation:ldUp .6s var(--ease) .7s both}
+.ldp__n b{margin:0 5px;font-size:1.6em;color:var(--good);font-variant-numeric:tabular-nums}
+
+/* 6 问 AI：问题一个字一个字打出来；下面 ChatGPT 和 Google AI 各一张卡，回来一条回答亮一格 */
+.lda{display:flex;flex-direction:column;align-items:center;gap:30px;width:min(100%,820px)}
+.lda__q{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:84px;min-width:min(100%,380px);max-width:100%;padding:20px 34px;border-radius:34px 34px 10px 34px;background:var(--btn);color:#fff;font-family:var(--display);font-size:clamp(24px,2.8vw,36px);line-height:1.28;font-weight:600;letter-spacing:-.018em;box-shadow:0 30px 60px -26px rgba(236,96,0,.85),inset 0 1px 0 rgba(255,255,255,.35)}
+.lda__q i{background:#fff}
+.lda__q.swap{animation:ldQ .5s var(--pop) both}                               /* 换下一个问题：气泡重新弹出来 */
+@keyframes ldQ{from{opacity:0;transform:scale(.86) translateY(10px)}}
+.lda__eng{display:grid;grid-template-columns:1fr 1fr;gap:18px;width:100%}
+.lda__e{display:flex;flex-direction:column;align-items:center;gap:20px;padding:26px 24px 28px;border-radius:30px;background:var(--surface);box-shadow:0 40px 70px -40px rgba(74,43,20,.6),0 0 0 1px var(--line);animation:ldUp .7s var(--ease) both;animation-delay:calc(var(--i) * 120ms + 350ms)}
+.lda__e p{display:flex;align-items:center;gap:14px;font-size:21px;font-weight:600;letter-spacing:-.01em}
+.lda__e img,.lda__e .gl{width:46px;height:46px}
+.lda__e img{border-radius:11px}
+.lda__cells{display:grid;grid-template-columns:repeat(var(--c,5),34px);gap:10px;justify-content:center;min-height:78px;align-content:center}
+.lda__cells.few{grid-template-columns:repeat(var(--c,2),48px);gap:12px}
+.lda__cells i,.lda__lg i{position:relative;aspect-ratio:1;border-radius:10px;box-shadow:inset 0 0 0 2px var(--line-2)}
+.lda__cells.few i{border-radius:14px}
+.lda__cells i:not(.on){animation:ldBlink 1.4s ease-in-out infinite}   /* 还没回来：空心，轻轻闪 */
+.lda__cells i b{position:absolute;inset:0;border-radius:inherit;animation:ldCell .5s cubic-bezier(.3,1.7,.5,1) both;animation-delay:calc(var(--i) * var(--s,150ms) + 350ms)}   /* 回来一条：色块从格子里长出来 */
+.lda__cells i.y b,.lda__lg i.y{background:var(--btn);box-shadow:0 10px 18px -8px rgba(236,96,0,.8),inset 0 1px 0 rgba(255,255,255,.4)}    /* 推荐了这家店 */
+.lda__cells i.n b,.lda__lg i.n{background:#DCCBBA;box-shadow:none}                                                                    /* 没提到 */
+@keyframes ldCell{from{opacity:0;transform:scale(.2)}}
+.lda__n{font-size:16.5px;color:var(--ink-2)}
+.lda__n b{display:inline-block;margin:0 5px;font-family:var(--display);font-size:34px;font-weight:600;color:var(--accent-text);font-variant-numeric:tabular-nums}
+.lda__n b.pop{animation:ldPop2 .4s var(--ease)}
+@keyframes ldPop2{from{transform:scale(1.35)}}
+.lda__lg{display:flex;gap:20px;margin-top:-14px;font-size:13.5px;color:var(--muted)}
+.lda__lg span{display:inline-flex;align-items:center;gap:7px}
+.lda__lg i{width:14px;border-radius:4px;animation:none}
+
+/* 屏幕不够宽：官网两边的几项收起来 */
+@media (max-width:1180px){ .ldw__t{display:none} }
+/* 屏幕不够高：店卡矮一点 */
+@media (max-height:700px){ .lds__r2{min-height:200px} .lds__l{padding:24px 28px 22px;gap:10px} .ldr__c{min-height:290px} .ldf__r{width:220px;height:220px} }
+
+/* 系统开了「减少动态效果」：不推镜头、不扫光、不飞走，直接淡入淡出；步骤和文字照常 */
+@media (prefers-reduced-motion:reduce){
+  .ld,.ld__sc.out,.ld__cap span,.ld__cap span.out,.ld__glow i,.ld__ring::before,.ld__ring::after,.ld__pts i::after,.lds__card,.lds__card::after,.lds__l>*,.lds__r2 img,.lds__st>span,.ldw__box,.ldw__view img,.ldw__scan,.ldw__t,.ldw__n,.ldw__note,.ldr__d li,.ldr__c.cur .ldr__s .on,.ldr__c.cur mark,.ldp__wall,.ldp__wall.go .y,.ldp__wall.go span i,.ldp__wall.go .ldp__sweep,.ldp__n,.lda__e,.lda__q.swap,.lda__cells i,.lda__cells i b,.ldf__r i,.ldf__r span,.ldf__r b,.ldc__list button{animation:none!important}
+  .ld__sc{animation:ldFade .3s linear both!important}
+  .ld.bye{transform:none;filter:none}
+  .ld__cap span{color:var(--ink);background:none}
+  .ld__cap span.out{display:none}
+  .ld__map,.ld__cam,.ld__me,.ld__pts i,.ldr__c,.ldr__c>*,.ldr__d li,.ldp__wall img{transition-duration:.01s!important;transition-delay:0s!important}
+  .ld__cam,.ld[data-map] .ld__cam{scale:1;filter:none}
+  .lds__st>span{width:var(--f)}
+  .ldr__c mark{background-size:100% 100%}
+  .ldp__wall span i{opacity:1}
+  .ldw__scan,.ldp__sweep,.lds__card::after,.ldf__r span{display:none}
+  .ld__dots .cur circle:last-child{animation:none;stroke-dashoffset:0}
+}
+@keyframes ldFade{from{opacity:0}}
+@media (max-width:760px){
+  .ld__top{grid-template-columns:auto 1fr;row-gap:14px} .ld__cap{grid-column:1/-1;grid-row:2;min-width:0;white-space:normal;height:auto;min-height:30px} .ld__cap span{position:static;display:block}
+  .lds__card{grid-template-columns:minmax(0,1fr)} .lds__r2{min-height:180px;order:-1}
+  .ldr{flex-direction:column;gap:22px} .ldr__d{flex-direction:row;flex-wrap:wrap;width:auto} .ldr__d li.h{width:100%}
+  .lda__eng{grid-template-columns:minmax(0,1fr)}
+  /* 12-05 手机版补的：两边留白收窄；「直接看报告」挪到底部正中，内容给它让出位置 */
+  .ld__top{padding:18px 18px 0} .ld__cap{font-size:16px}
+  .ld__sc{padding:16px 16px 84px}
+  .ld__skip{right:auto;left:50%;translate:-50% 0;bottom:calc(18px + env(safe-area-inset-bottom,0px));height:42px;padding:0 18px;font-size:14.5px}
+  .ld__skip:hover{translate:-50% -3px}
+  /* 第 1 步：地图和店卡都往上挪一点，店卡矮一点，下面的评分不被按钮挡住 */
+  .ld__sc--store{padding-top:calc(34vh - 30px)} .ld[data-step="store"] .ld__map{translate:-50% calc(-50% - 18vh)}
+  .lds__r2{min-height:clamp(110px,17vh,160px)} .lds__l{padding:20px 22px;gap:9px} .lds__l h2{font-size:26px} .lds__r b{font-size:32px}
+  /* 第 4 步：搜索框不超出屏幕 */
+  .ldg__s{min-width:0;width:100%;height:56px;font-size:18px;padding:0 20px 0 16px}
+  /* 第 5 步：平台图标墙一行 6 个（原来一行 10 个，右边 4 个在屏幕外面） */
+  .ldp{gap:26px} .ldp__wall{--t:calc((100vw - 94px) / 6);grid-template-columns:repeat(6,var(--t));gap:10px} .ldp__n{text-align:center}
+  .ldp__wall span i{width:22px;height:22px;right:-5px;bottom:-5px} .ldp__wall span i svg{width:12px;height:12px}
+  /* 第 6 步：问题气泡和两张卡收紧，图例不被按钮挡住 */
+  .lda{gap:18px} .lda__q{min-height:64px;padding:14px 22px;font-size:21px;border-radius:26px 26px 8px 26px}
+  .lda__eng{gap:12px} .lda__e{padding:16px 16px 18px;gap:12px;border-radius:24px} .lda__e p{font-size:18px} .lda__e img,.lda__e .gl{width:36px;height:36px}
+  .lda__cells{min-height:60px} .lda__n b{font-size:28px} .lda__lg{margin-top:-6px}
+}
